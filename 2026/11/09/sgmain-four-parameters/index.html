@@ -1,0 +1,859 @@
+<!doctype html>
+<html lang="zh"><head>
+<title>盒马四个签名参数分析：x-sign、mini-WUA、sgext 与 UMT - skuukzky</title>
+<meta charset="UTF-8">
+<meta name="keywords" content="">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=5">
+
+<link rel="shortcut icon" href="/favicon.ico" type="image/x-icon" />
+<meta name="description" content="从 Java 请求入口、native 参数和 VM 访存出发，梳理盒马 x-sign、x-mini-wua、x-sgext 与 x-umt 的输入、变换及关联。">
+<meta property="og:type" content="article">
+<meta property="og:title" content="盒马四个签名参数分析：x-sign、mini-WUA、sgext 与 UMT">
+<meta property="og:url" content="https://lpy30m.github.io/skuukzky.github.io/2026/11/09/sgmain-four-parameters/index.html">
+<meta property="og:site_name" content="skuukzky">
+<meta property="og:description" content="从 Java 请求入口、native 参数和 VM 访存出发，梳理盒马 x-sign、x-mini-wua、x-sgext 与 x-umt 的输入、变换及关联。">
+<meta property="og:locale" content="zh_CN">
+<meta property="og:image" content="https://lpy30m.github.io/skuukzky.github.io/2026/11/09/sgmain-four-parameters/assets/sgmain-overview.png">
+<meta property="og:image" content="https://lpy30m.github.io/skuukzky.github.io/2026/11/09/sgmain-four-parameters/assets/sgmain-xsign-layout.png">
+<meta property="og:image" content="https://lpy30m.github.io/skuukzky.github.io/2026/11/09/sgmain-four-parameters/assets/sgmain-miniwua-pipeline.png">
+<meta property="og:image" content="https://lpy30m.github.io/skuukzky.github.io/2026/11/09/sgmain-four-parameters/assets/sgmain-umt-state.png">
+<meta property="article:published_time" content="2026-11-09T13:57:03.000Z">
+<meta property="article:modified_time" content="2026-11-09T13:59:50.941Z">
+<meta property="article:author" content="skuukzky">
+<meta property="article:tag" content="Android">
+<meta property="article:tag" content="ARM64">
+<meta property="article:tag" content="SecurityGuard">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:image" content="https://lpy30m.github.io/skuukzky.github.io/2026/11/09/sgmain-four-parameters/assets/sgmain-overview.png">
+
+<link rel="stylesheet" href="/skuukzky.github.io/lib/fancybox/fancybox.css">
+<link rel="stylesheet" href="/skuukzky.github.io/lib/mdui_043tiny/mdui.css">
+
+
+<link rel="stylesheet" href="/skuukzky.github.io/lib/iconfont/iconfont.css?v=1794232917876">
+
+<link rel="stylesheet" href="/skuukzky.github.io/css/style.css?v=1794232917876">
+
+
+
+
+    
+        <link rel="stylesheet" href="/skuukzky.github.io/custom.css?v=1794232917876">
+    
+
+
+
+<script src="/skuukzky.github.io/lib/mdui_043tiny/mdui.js" async></script>
+<script src="/skuukzky.github.io/lib/fancybox/fancybox.umd.js" async></script>
+<script src="/skuukzky.github.io/lib/lax.min.js" async></script>
+
+
+<script async src="/skuukzky.github.io/js/app.js?v=1794232917876"></script>
+
+ 
+
+<!-- Global site tag (gtag.js) - Google Analytics -->
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-4D4ZJ9G024"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag("js", new Date());
+
+  gtag("config", "G-4D4ZJ9G024");
+</script>
+
+
+<link rel="stylesheet"  href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.8.0/styles/atom-one-dark.min.css">
+<!-- hexo injector head_end start -->
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/hexo-shiki-plugin@latest/lib/codeblock.css">
+<style>:root{--hl-color:#abb2bf;--hl-bg:#282c34;--hltools-bg:#21252b;--hltools-color:#bbbbbc;--hlnumber-bg:#282c34;--hlnumber-color:#495162;--hlscrollbar-bg:#373c47;--hlexpand-bg:linear-gradient(180deg,rgba(40,44,52,0.1),rgba(40,44,52,0.9))}</style>
+    <style>
+    .code-expand-btn:not(.expand-done) ~ div.codeblock,
+    .code-expand-btn:not(.expand-done) ~ * div.codeblock {
+      overflow: hidden;
+      height: 360px;
+    }
+    </style>
+  <!-- hexo injector head_end end --><meta name="generator" content="Hexo 7.3.0"></head><body class="nexmoe mdui-drawer-body-left"><div id="nexmoe-background"><div class="nexmoe-bg" style="background-image: url(https://image.3001.net/images/20250307/1741314829_67ca5b0d4957ea5241ba3.png)"></div><div class="mdui-appbar mdui-shadow-0"><div class="mdui-toolbar"><a class="mdui-btn mdui-btn-icon mdui-ripple" mdui-drawer="{target: &#039;#drawer&#039;, swipe: true}" title="menu"><i class="mdui-icon nexmoefont icon-menu"></i></a><div class="mdui-toolbar-spacer"></div><a class="mdui-btn mdui-btn-icon" href="/skuukzky.github.io/" title="skuukzky"><img src="https://image.3001.net/images/20250307/1741314773_67ca5ad59320935fabc37.png" alt="skuukzky"></a></div></div></div><div id="nexmoe-header"><div class="nexmoe-drawer mdui-drawer" id="drawer">
+    <div class="nexmoe-avatar mdui-ripple">
+        <a href="/skuukzky.github.io/" title="skuukzky">
+            <img src="https://image.3001.net/images/20250307/1741314773_67ca5ad59320935fabc37.png" alt="skuukzky" alt="skuukzky">
+        </a>
+    </div>
+    <div class="nexmoe-count">
+        <div><span>文章</span>19</div>
+        <div><span>标签</span>10</div>
+        <div><span>分类</span>3</div>
+    </div>
+    <div class="nexmoe-list mdui-list" mdui-collapse="{accordion: true}">
+        
+        <a class="nexmoe-list-item mdui-list-item mdui-ripple false" href="/skuukzky.github.io/" title="回到首页">
+            <i class="mdui-list-item-icon nexmoefont icon-home"></i>
+            <div class="mdui-list-item-content">
+                回到首页
+            </div>
+        </a>
+        
+        <a class="nexmoe-list-item mdui-list-item mdui-ripple false" href="/skuukzky.github.io/archive.html" title="文章归档">
+            <i class="mdui-list-item-icon nexmoefont icon-container"></i>
+            <div class="mdui-list-item-content">
+                文章归档
+            </div>
+        </a>
+        
+        <a class="nexmoe-list-item mdui-list-item mdui-ripple false" href="/skuukzky.github.io/PY.html" title="我的朋友">
+            <i class="mdui-list-item-icon nexmoefont icon-unorderedlist"></i>
+            <div class="mdui-list-item-content">
+                我的朋友
+            </div>
+        </a>
+        
+        <a class="nexmoe-list-item mdui-list-item mdui-ripple false" href="/skuukzky.github.io/donate.html" title="给我赞助">
+            <i class="mdui-list-item-icon nexmoefont icon-coffee"></i>
+            <div class="mdui-list-item-content">
+                给我赞助
+            </div>
+        </a>
+        
+        <a class="nexmoe-list-item mdui-list-item mdui-ripple false" href="/skuukzky.github.io/about.html" title="关于博主">
+            <i class="mdui-list-item-icon nexmoefont icon-info-circle"></i>
+            <div class="mdui-list-item-content">
+                关于博主
+            </div>
+        </a>
+        
+    </div>
+    
+    
+        
+        <div class="nexmoe-widget-wrap">
+    <div class="nexmoe-widget nexmoe-search">
+         
+            <form id="search_form" action_e="https://cn.bing.com/search?q=site:nexmoe.com" onsubmit="return search();">
+                <label><input id="search_value" name="q" type="search" placeholder="搜索"></label>
+            </form>
+         
+    </div>
+</div>
+
+
+
+
+    
+        
+        <div class="nexmoe-widget-wrap">
+	<div class="nexmoe-widget nexmoe-social">
+		<a
+			class="mdui-ripple"
+			href="https://space.bilibili.com/603975910"
+			target="_blank"
+			mdui-tooltip="{content: '哔哩哔哩'}"
+			style="
+				color: rgb(231, 106, 141);
+				background-color: rgba(231, 106, 141, .1);
+			"
+		>
+			<i
+				class="nexmoefont icon-bilibili"
+			></i> </a
+		><a
+			class="mdui-ripple"
+			href="https://github.com/lpy30m/"
+			target="_blank"
+			mdui-tooltip="{content: 'GitHub'}"
+			style="
+				color: rgb(25, 23, 23);
+				background-color: rgba(25, 23, 23, .1);
+			"
+		>
+			<i
+				class="nexmoefont icon-github"
+			></i> </a
+		><a
+			class="mdui-ripple"
+			href="https://nexmoe.com/atom.xml"
+			target="_blank"
+			mdui-tooltip="{content: 'RSS'}"
+			style="
+				color: rgb(247, 132, 34);
+				background-color: rgba(247, 132, 34, .1);
+			"
+		>
+			<i
+				class="nexmoefont icon-rss"
+			></i> </a
+		>
+	</div>
+</div>
+
+    
+        
+        
+  <div class="nexmoe-widget-wrap">
+    <h3 class="nexmoe-widget-title">文章分类</h3>
+    <div class="nexmoe-widget">
+
+      <ul class="category-list">
+
+        
+
+
+        
+
+        
+
+        <li class="category-list-item">
+          <a class="category-list-link" href="/skuukzky.github.io/categories/生活/">生活</a>
+          <span class="category-list-count">1</span>
+        </li>
+
+        
+
+        <li class="category-list-item">
+          <a class="category-list-link" href="/skuukzky.github.io/categories/逆向/">逆向</a>
+          <span class="category-list-count">11</span>
+        </li>
+
+        
+
+        <li class="category-list-item">
+          <a class="category-list-link" href="/skuukzky.github.io/categories/验证码识别/">验证码识别</a>
+          <span class="category-list-count">5</span>
+        </li>
+
+        
+      </ul>
+
+    </div>
+  </div>
+
+
+    
+        
+        
+  <div class="nexmoe-widget-wrap">
+    <div id="randomtagcloud" class="nexmoe-widget tagcloud nexmoe-rainbow">
+      <a href="/skuukzky.github.io/tags/AES/" style="font-size: 10px;">AES</a> <a href="/skuukzky.github.io/tags/AI/" style="font-size: 10px;">AI</a> <a href="/skuukzky.github.io/tags/ARM64/" style="font-size: 20px;">ARM64</a> <a href="/skuukzky.github.io/tags/Android/" style="font-size: 20px;">Android</a> <a href="/skuukzky.github.io/tags/Frida/" style="font-size: 10px;">Frida</a> <a href="/skuukzky.github.io/tags/Jev/" style="font-size: 10px;">Jev</a> <a href="/skuukzky.github.io/tags/SecurityGuard/" style="font-size: 10px;">SecurityGuard</a> <a href="/skuukzky.github.io/tags/%E5%B7%A5%E7%A8%8B%E8%AE%BE%E8%AE%A1/" style="font-size: 10px;">工程设计</a> <a href="/skuukzky.github.io/tags/%E6%A0%87%E6%B3%A8%E5%B7%A5%E5%85%B7/" style="font-size: 10px;">标注工具</a> <a href="/skuukzky.github.io/tags/%E7%94%9F%E6%B4%BB/" style="font-size: 10px;">生活</a>
+    </div>
+    
+      <script>
+        var maxTagcloud = parseInt(17);
+        var tags_length = parseInt(10);
+        var tags_arr = [];
+        for(var i = 0; i < tags_length; i++){
+          tags_arr.push(i);
+        }
+        tags_arr.sort(function (l, r) {
+          return Math.random() > 0.5 ? -1 : 1;
+        });
+        tags_arr = tags_arr.slice(0, maxTagcloud < tags_length ? tags_length - maxTagcloud : 0);
+        for(var tag_i = 0; tag_i < tags_arr.length; tag_i++){
+          document.getElementById("randomtagcloud").children[tags_arr[tag_i]].style.display = 'none';
+        }
+      </script>
+    
+  </div>
+
+    
+        
+        
+        
+        
+   
+    <div class="nexmoe-copyright">
+        &copy; 2026 skuukzky
+        Powered by <a href="http://hexo.io/" target="_blank">Hexo</a>
+        & <a href="https://github.com/theme-nexmoe/hexo-theme-nexmoe" target="_blank">Nexmoe</a>
+        <br><a target="_blank" href="https://beian.miit.gov.cn/"></a>
+
+    </div>
+</div><!-- .nexmoe-drawer --></div><div id="nexmoe-content"><div class="nexmoe-primary"><div class="nexmoe-post">
+  <article>
+    
+        <div class="nexmoe-post-cover absolute" style="padding-top: 37.5%;"> 
+            <img src="https://image.3001.net/images/20261109/1794232419_6af1d06386eed08662c15.png" alt="盒马四个签名参数分析：x-sign、mini-WUA、sgext 与 UMT" loading="lazy">
+            <h1>盒马四个签名参数分析：x-sign、mini-WUA、sgext 与 UMT</h1>
+        </div>
+    
+    
+    <div class="nexmoe-post-meta">
+    <div class="nexmoe-rainbow">
+        <a class="nexmoefont icon-calendar-fill">2026年11月09日</a>
+        
+            <a class="nexmoefont icon-appstore-fill -link" href="/skuukzky.github.io/categories/%E9%80%86%E5%90%91/">逆向</a>
+        
+        
+    </div>
+    
+    
+    
+    
+    
+</div>
+
+    <h1 id="盒马四个签名参数分析：x-sign、mini-WUA、sgext-与-UMT"><a href="#盒马四个签名参数分析：x-sign、mini-WUA、sgext-与-UMT" class="headerlink" title="盒马四个签名参数分析：x-sign、mini-WUA、sgext 与 UMT"></a>盒马四个签名参数分析：x-sign、mini-WUA、sgext 与 UMT</h1><blockquote>
+<p>分析对象：盒马 Android 7.2.0、SecurityGuard &#x2F; middletier 6.6.230703、ARM64；mini-WUA 对应 llc_core bizver37。文中的偏移、常量和布局均以这组样本的正常路径为范围。</p>
+</blockquote>
+<p>这篇文章从 Java 请求入口出发，沿着 native 参数、VM 访存和输出缓冲，梳理 <code>x-sign</code>、<code>x-mini-wua</code>、<code>x-sgext</code>、<code>x-umt</code> 的分析过程。重点是每个参数使用什么输入、经过哪些变换，以及四者之间如何关联。</p>
+<p>部分字段来自已经初始化的设备状态。本文说明这些字段在签名中的位置和处理方式；它们的首次初始化与完整刷新链路仍有未闭合的部分。</p>
+<h2 id="1-四个参数之间的关系"><a href="#1-四个参数之间的关系" class="headerlink" title="1. 四个参数之间的关系"></a>1. 四个参数之间的关系</h2><p>四个字符串最终一起进入请求，但各自承担的作用不同。</p>
+<table>
+<thead>
+<tr>
+<th>参数</th>
+<th>主要输入</th>
+<th>主要处理</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>x-sign</code></td>
+<td>请求摘要、签名上下文</td>
+<td>SHA-1、摘要截取、交替 XOR、Base64</td>
+</tr>
+<tr>
+<td><code>x-mini-wua</code></td>
+<td>设备缓存、检测结果、动态尾部、随机状态</td>
+<td>CRC、交替 XOR、DES &#x2F; 特殊块、Base64</td>
+</tr>
+<tr>
+<td><code>x-sgext</code></td>
+<td>设备前缀、计数、配置与桥接结果</td>
+<td>字段格式化、交替 XOR、Base64</td>
+</tr>
+<tr>
+<td><code>x-umt</code></td>
+<td>原生 token 或回退来源</td>
+<td>来源选择；正常样本与 context 中的 24 字节 UMT 对应</td>
+</tr>
+</tbody></table>
+<p><img onerror="imgOnError(this);" data-fancybox="gallery" src="/skuukzky.github.io/2026/11/09/sgmain-four-parameters/assets/sgmain-overview.png" alt="四个签名参数的数据依赖" data-caption="四个签名参数的数据依赖" loading="lazy"></p>
+<p><em>图 1：箭头表示数据依赖，不表示原生函数的严格调用顺序。<a href="/skuukzky.github.io/2026/11/09/sgmain-four-parameters/assets/sgmain-overview.svg">SVG 源图</a>。</em></p>
+<p>一个容易漏掉的依赖是 <code>wua</code>。它与 <code>x-mini-wua</code> 属于不同输出槽，也会参与 x-sign 的上游摘要。正常请求中即使 <code>wua</code> 为空，拼接时对应的分隔符仍然需要保留。</p>
+<h2 id="2-先固定请求入口与-trace-中的数据边界"><a href="#2-先固定请求入口与-trace-中的数据边界" class="headerlink" title="2. 先固定请求入口与 trace 中的数据边界"></a>2. 先固定请求入口与 trace 中的数据边界</h2><h3 id="2-1-原始-data、INPUT-与-HTTP-编码"><a href="#2-1-原始-data、INPUT-与-HTTP-编码" class="headerlink" title="2.1 原始 data、INPUT 与 HTTP 编码"></a>2.1 原始 data、INPUT 与 HTTP 编码</h3><p>分析的第一步，是区分业务 JSON、签名原串、因子文本和 HTTP 编码。只有明确各层实际处理的字节，后面的摘要输入才不会找错。</p>
+<p>在正常 unified 路径中，<code>INPUT</code> 按以下 22 项用 <code>&amp;</code> 连接，空字段和末尾空字段都保留：</p>
+<figure class="shiki text"><div class='codeblock'><div class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br></pre></div><div class="code"><pre class="shiki one-dark-pro"><code><span class="line"><span style="color: #abb2bf">utdid, uid, reqbiz-ext, appKey, MD5(data), t, api, v,</span></span>
+<span class="line"><span style="color: #abb2bf">sid, ttid, deviceId, lat, lng, extdata, x-features,</span></span>
+<span class="line"><span style="color: #abb2bf">routerId, placeId, open-biz, mini-appkey, req-appkey, accessToken, open-biz-data</span></span></code></pre></div></div></figure>
+
+<p>对于非空白 <code>data</code>，这里的 <code>MD5(data)</code> 使用 Java UTF-8 字节，结果是小写十六进制文本。空白字符串、<code>null</code> 和预先传入非空 <code>INPUT</code> 各有分支，不能一律转为空串或统一重新拼接。</p>
+<p>下面两份 JSON 语义相同，文本字节不同，因此摘要不同：</p>
+<figure class="shiki text"><div class='codeblock'><div class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></div><div class="code"><pre class="shiki one-dark-pro"><code><span class="line"><span style="color: #abb2bf">{&quot;page&quot;:1,&quot;keyword&quot;:&quot;demo&quot;}</span></span>
+<span class="line"><span style="color: #abb2bf">{&quot;page&quot;: 1, &quot;keyword&quot;: &quot;demo&quot;}</span></span></code></pre></div></div></figure>
+
+<p>还有两层编码差异：</p>
+<ul>
+<li><code>MD5(data)</code> 使用普通 UTF-8；<code>INPUT</code> 经过 JNI 时使用 modified UTF-8。遇到 NUL、非 BMP 字符时，两者可能产生不同字节。</li>
+<li>mini-WUA、sgext 参与摘要时使用它们的原始因子文本，例如 Base64 字符串。后续 HTTP header 的表单 URL 编码是另一层，不能提前将 <code>+</code>、<code>/</code> 换成 <code>%2B</code>、<code>%2F</code> 再参与摘要。</li>
+</ul>
+<h3 id="2-2-从-Java-调用跟到-native-和-VM"><a href="#2-2-从-Java-调用跟到-native-和-VM" class="headerlink" title="2.2 从 Java 调用跟到 native 和 VM"></a>2.2 从 Java 调用跟到 native 和 VM</h3><p>当前样本的关键路径为：</p>
+<figure class="shiki text"><div class='codeblock'><div class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br></pre></div><div class="code"><pre class="shiki one-dark-pro"><code><span class="line"><span style="color: #abb2bf">Java getUnifiedSign</span></span>
+<span class="line"><span style="color: #abb2bf">  → JNICLibrary.doCommandNative(70102, Object[12])</span></span>
+<span class="line"><span style="color: #abb2bf">  → main +0x290cc：JNI wrapper</span></span>
+<span class="line"><span style="color: #abb2bf">  → middle +0xd6b8：Java 参数转 C 结构</span></span>
+<span class="line"><span style="color: #abb2bf">  → mode 0 路由：66070102 → lvm_unifiedsec / index 1</span></span>
+<span class="line"><span style="color: #abb2bf">  → VM 计算并写回结果槽</span></span></code></pre></div></div></figure>
+
+<p>这里的 <code>main</code>、<code>middle</code>、<code>securitybody</code> 分别表示三个 SecurityGuard 组件；<code>模块 + 偏移</code> 使用对应 ELF 的 RVA。它与 VM 载荷文件偏移、运行时 heap 偏移是不同的地址类型。</p>
+<p><code>70102</code> 的 Java 参数数组有 12 项：</p>
+<figure class="shiki text"><div class='codeblock'><div class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></div><div class="code"><pre class="shiki one-dark-pro"><code><span class="line"><span style="color: #abb2bf">appKey, INPUT, useWua, env, api, extendParas,</span></span>
+<span class="line"><span style="color: #abb2bf">authCode, signKey, miniWua, requestId, bizId, flag</span></span></code></pre></div></div></figure>
+
+<p>进入 middle 后，字符串通常使用 24 字节描述符，内部包含 <code>data*</code>、<code>length</code>、容量和分配标记。Java 对象句柄、字符串描述符和原始字节指针应分别处理，不能拿到一个指针就直接当字符串读取。</p>
+<p>结果槽的顺序是：</p>
+<figure class="shiki text"><div class='codeblock'><div class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br></pre></div><div class="code"><pre class="shiki one-dark-pro"><code><span class="line"><span style="color: #abb2bf">0: x-mini-wua</span></span>
+<span class="line"><span style="color: #abb2bf">1: wua</span></span>
+<span class="line"><span style="color: #abb2bf">2: x-umt</span></span>
+<span class="line"><span style="color: #abb2bf">3: x-sgext</span></span>
+<span class="line"><span style="color: #abb2bf">4: x-sign</span></span>
+<span class="line"><span style="color: #abb2bf">5: x-us</span></span></code></pre></div></div></figure>
+
+<p><code>flag</code> 还会影响是否预先编码、是否加入某些输出。跟踪时需要同时保留输入参数和分支条件。</p>
+<h3 id="2-3-ext2-的六个参数槽"><a href="#2-3-ext2-的六个参数槽" class="headerlink" title="2.3 ext2 的六个参数槽"></a>2.3 ext2 的六个参数槽</h3><p>后续 <code>middle +0x1960c</code> 的 <code>sign_v2_ext2</code> wrapper 使用另一套带 tag 的槽数组。它不是前面的 Java 数组，当前样本的 tag 顺序为 <code>[8, 8, 3, 8, 8, 2]</code>。</p>
+<table>
+<thead>
+<tr>
+<th>槽</th>
+<th>布局 &#x2F; 内容</th>
+<th>分析用途</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>0</td>
+<td>tag 8；LE32 长度 + 97 字节 <code>vs_config_x</code></td>
+<td>配置输入及其资源来源</td>
+</tr>
+<tr>
+<td>1</td>
+<td>tag 8；<code>10 00 00 00</code> + 16 字节摘要</td>
+<td>x-sign 上游 MD5 的输出</td>
+</tr>
+<tr>
+<td>2</td>
+<td>tag 3；32 位标量，本样本为 0</td>
+<td>保留其标量身份，不解释为参数数量</td>
+</tr>
+<tr>
+<td>3</td>
+<td>tag 8；LE32 长度 + appKey 文本</td>
+<td>当前为 <code>23228014</code>，不是完整 INPUT</td>
+</tr>
+<tr>
+<td>4</td>
+<td>tag 8；LE32 长度 + <code>bizId@api</code> 文本</td>
+<td>API 状态查找等处理</td>
+</tr>
+<tr>
+<td>5</td>
+<td>tag 2；单字节，本样本为 0</td>
+<td>单字节取值不能说明整个 signKey 是否为空</td>
+</tr>
+</tbody></table>
+<p>这里曾经需要修正的一个判断是：<strong>槽 3 是 appKey，真正的 INPUT 位于上游参数结构。</strong> 只看某个缓冲“像字符串”，很容易把后续的摘要输入也认错。</p>
+<h3 id="2-4-trace-中重点看哪些字段"><a href="#2-4-trace-中重点看哪些字段" class="headerlink" title="2.4 trace 中重点看哪些字段"></a>2.4 trace 中重点看哪些字段</h3><p>宽入口会包含设备检测、缓存查询等大量上游操作。追踪 x-sign 核心时，需要继续定位实际执行 <code>sign_v2_ext2</code> 的分支；当前样本中可沿 <code>middle +0x59080</code> 的名称查询 &#x2F; 执行 helper 跟进。只扩大指令数量，无法补上原本没有记录的模块和线程。</p>
+<p>真正有助于串起数据流的字段包括：</p>
+<table>
+<thead>
+<tr>
+<th>字段</th>
+<th>看什么</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>event</code>、<code>flowId</code>、<code>threadId</code></td>
+<td>当前事件属于哪次调用、哪个线程，输入与输出是否能关联</td>
+</tr>
+<tr>
+<td><code>sequence</code>、<code>fetchSeq</code>、<code>effectSeq</code></td>
+<td>JSON 事件顺序，以及 VM 取指 &#x2F; 访存对应的原生指令位置</td>
+</tr>
+<tr>
+<td><code>step</code>、<code>index</code>、<code>word</code></td>
+<td>VM 执行步、虚拟指令索引和原始指令字</td>
+</tr>
+<tr>
+<td><code>width</code>、<code>length</code></td>
+<td>单次访问宽度与缓冲长度，区分 u8、u16、u32 和整段复制</td>
+</tr>
+<tr>
+<td><code>srcOffset</code>、<code>dstOffset</code>、<code>offset</code></td>
+<td>相对于本次 heap 的来源、去向和位置</td>
+</tr>
+<tr>
+<td><code>source</code>、寄存器与内存字节</td>
+<td>实际参与计算的内容；结合时刻判断，避免混入旧值</td>
+</tr>
+</tbody></table>
+<p>下面是一段脱敏后的 context 复制事件摘录，省略了设备字节和调用身份：</p>
+<figure class="shiki json"><div class='codeblock'><div class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br></pre></div><div class="code"><pre class="shiki one-dark-pro"><code><span class="line"><span style="color: #ABB2BF">{</span></span>
+<span class="line"><span style="color: #ABB2BF">  </span><span style="color: #E06C75">&quot;schema&quot;</span><span style="color: #ABB2BF">: </span><span style="color: #98C379">&quot;hema/context-memory-v1&quot;</span><span style="color: #ABB2BF">,</span></span>
+<span class="line"><span style="color: #ABB2BF">  </span><span style="color: #E06C75">&quot;event&quot;</span><span style="color: #ABB2BF">: </span><span style="color: #98C379">&quot;context-copy&quot;</span><span style="color: #ABB2BF">,</span></span>
+<span class="line"><span style="color: #ABB2BF">  </span><span style="color: #E06C75">&quot;sequence&quot;</span><span style="color: #ABB2BF">: </span><span style="color: #D19A66">31</span><span style="color: #ABB2BF">,</span></span>
+<span class="line"><span style="color: #ABB2BF">  </span><span style="color: #E06C75">&quot;length&quot;</span><span style="color: #ABB2BF">: </span><span style="color: #D19A66">56</span><span style="color: #ABB2BF">,</span></span>
+<span class="line"><span style="color: #ABB2BF">  </span><span style="color: #E06C75">&quot;srcOffset&quot;</span><span style="color: #ABB2BF">: </span><span style="color: #98C379">&quot;0x104da4&quot;</span><span style="color: #ABB2BF">,</span></span>
+<span class="line"><span style="color: #ABB2BF">  </span><span style="color: #E06C75">&quot;dstOffset&quot;</span><span style="color: #ABB2BF">: </span><span style="color: #98C379">&quot;0x10408f&quot;</span></span>
+<span class="line"><span style="color: #ABB2BF">}</span></span></code></pre></div></div></figure>
+
+<p><code>length=56</code> 表示本次复制的大小；继续沿源缓冲和目标缓冲的用途跟踪，可以定位签名上下文的组装与使用。这里的偏移相对于当前 VM heap，不能直接用作 ELF 断点地址。<code>sequence</code> 是 JSON 事件流的编号，也不能当成原生 trace 的指令序号。</p>
+<p>同一块内存还可能在不同阶段复用。因此需要把“地址”和“发生时刻”一起看，而不是将所有同地址读写合成一份静态内容。</p>
+<p>ARM64 的地址扩展也会影响判断，例如：</p>
+<figure class="shiki asm"><div class='codeblock'><div class="gutter"><pre><span class="line">1</span><br></pre></div><div class="code"><pre class="shiki one-dark-pro"><code><span class="line"><span style="color: #ABB2BF">ldrb w9, [x10, w9, sxtw]</span></span></code></pre></div></div></figure>
+
+<p>当 <code>W9=0xffffffff</code> 时，<code>SXTW</code> 将它扩展为 <code>-1</code>，有效地址是 <code>X10-1</code>。如果将索引当作无符号数，就会得到相差 <code>2^32</code> 的错误地址。遇到内存标注与寄存器不一致时，应回到指令语义分析。</p>
+<h2 id="3-x-sign：请求摘要与-56-字节上下文"><a href="#3-x-sign：请求摘要与-56-字节上下文" class="headerlink" title="3. x-sign：请求摘要与 56 字节上下文"></a>3. x-sign：请求摘要与 56 字节上下文</h2><h3 id="3-1-先找到-16-字节摘要的来源"><a href="#3-1-先找到-16-字节摘要的来源" class="headerlink" title="3.1 先找到 16 字节摘要的来源"></a>3.1 先找到 16 字节摘要的来源</h3><p>沿同一次 root &#x2F; ext2 调用向上追踪，槽 1 的来源可以写成：</p>
+<figure class="shiki text"><div class='codeblock'><div class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br></pre></div><div class="code"><pre class="shiki one-dark-pro"><code><span class="line"><span style="color: #abb2bf">digest16 = MD5(</span></span>
+<span class="line"><span style="color: #abb2bf">    INPUT_bytes || &quot;&amp;&quot; || mini_wua_text_bytes || &quot;&amp;&quot; ||</span></span>
+<span class="line"><span style="color: #abb2bf">    wua_text_bytes || &quot;&amp;&quot; || sgext_text_bytes</span></span>
+<span class="line"><span style="color: #abb2bf">)</span></span></code></pre></div></div></figure>
+
+<p>这里的 MD5 返回原始 16 字节，<code>INPUT</code> 内部的 <code>MD5(data)</code> 才是 32 字符 hex 文本。mini-WUA 和 sgext 使用原始因子文本字节，并不先解开内部 payload。</p>
+<p>分析时把 Java 层构造的 INPUT、native 接收的字节和槽 1 摘要放在同一调用里比较，才能确定真正的拼接边界。</p>
+<h3 id="3-2-从访存看出-SHA-1-的完整消息"><a href="#3-2-从访存看出-SHA-1-的完整消息" class="headerlink" title="3.2 从访存看出 SHA-1 的完整消息"></a>3.2 从访存看出 SHA-1 的完整消息</h3><p>仅遇到哈希初始常量，还不足以解释整个函数。继续跟踪消息读取、块处理、状态更新和 digest 写出后，核心计算关系变得清楚：</p>
+<figure class="shiki text"><div class='codeblock'><div class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br></pre></div><div class="code"><pre class="shiki one-dark-pro"><code><span class="line"><span style="color: #abb2bf">16 字节请求摘要 + 41 字节材料 + 56 字节 context</span></span>
+<span class="line"><span style="color: #abb2bf">                      ↓</span></span>
+<span class="line"><span style="color: #abb2bf">                 113 字节消息</span></span>
+<span class="line"><span style="color: #abb2bf">                      ↓</span></span>
+<span class="line"><span style="color: #abb2bf">                    SHA-1</span></span>
+<span class="line"><span style="color: #abb2bf">                      ↓</span></span>
+<span class="line"><span style="color: #abb2bf">                 20 字节 digest</span></span></code></pre></div></div></figure>
+
+<p>这 113 字节消息经过 SHA-1 padding 后形成两个 64 字节块，每块扩展为 80 个 32 位 word。顺着这条数据流，还能看到 digest 的一部分与 context 再次拼接，随后进入外层包装。</p>
+<p>当前版本的材料是 9 字节常量与 32 个 ASCII 字符：</p>
+<figure class="shiki python"><div class='codeblock'><div class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br></pre></div><div class="code"><pre class="shiki one-dark-pro"><code><span class="line"><span style="color: #ABB2BF">material41 </span><span style="color: #56B6C2">=</span><span style="color: #ABB2BF"> (</span></span>
+<span class="line"><span style="color: #ABB2BF">    </span><span style="color: #56B6C2">bytes</span><span style="color: #ABB2BF">.</span><span style="color: #61AFEF">fromhex</span><span style="color: #ABB2BF">(</span><span style="color: #98C379">&quot;09f089f53edb64bd8d&quot;</span><span style="color: #ABB2BF">)</span></span>
+<span class="line"><span style="color: #ABB2BF">    </span><span style="color: #56B6C2">+</span><span style="color: #ABB2BF"> </span><span style="color: #C678DD">b</span><span style="color: #98C379">&quot;10624d2b4e13ddbd8310bba3028a9d5f&quot;</span></span>
+<span class="line"><span style="color: #ABB2BF">)</span></span></code></pre></div></div></figure>
+
+<p>这 41 字节直接参与普通 SHA-1 消息拼接。此处没有 HMAC 的内外层结构，也不能把所有看起来像掩码的值都解释成签名密钥。</p>
+<h3 id="3-3-从-SHA-1-输出到最终-x-sign"><a href="#3-3-从-SHA-1-输出到最终-x-sign" class="headerlink" title="3.3 从 SHA-1 输出到最终 x-sign"></a>3.3 从 SHA-1 输出到最终 x-sign</h3><p><img onerror="imgOnError(this);" data-fancybox="gallery" src="/skuukzky.github.io/2026/11/09/sgmain-four-parameters/assets/sgmain-xsign-layout.png" alt="x-sign 的消息、Base64 输入与最终返回布局" data-caption="x-sign 的消息、Base64 输入与最终返回布局" loading="lazy"></p>
+<p><em>图 2：<code>||</code> 表示字节拼接，切片采用左闭右开规则。<a href="/skuukzky.github.io/2026/11/09/sgmain-four-parameters/assets/sgmain-xsign-layout.svg">SVG 源图</a>。</em></p>
+<p>完整变换可概括为：</p>
+<figure class="shiki text"><div class='codeblock'><div class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br></pre></div><div class="code"><pre class="shiki one-dark-pro"><code><span class="line"><span style="color: #abb2bf">sha1_digest20 = SHA1(digest16 || material41 || context56)</span></span>
+<span class="line"><span style="color: #abb2bf">body65 = sha1_digest20[5:14] || context56</span></span>
+<span class="line"><span style="color: #abb2bf">masked65[i] = body65[i] XOR mask2[i % 2]</span></span>
+<span class="line"><span style="color: #abb2bf">packed69 = 00 02 || mask2 || masked65</span></span>
+<span class="line"><span style="color: #abb2bf">x_sign = &quot;az95hE003x&quot; || Base64(packed69)</span></span></code></pre></div></div></figure>
+
+<p>长度关系是：</p>
+<figure class="shiki text"><div class='codeblock'><div class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br></pre></div><div class="code"><pre class="shiki one-dark-pro"><code><span class="line"><span style="color: #abb2bf">16 + 41 + 56 = 113 字节 SHA-1 消息</span></span>
+<span class="line"><span style="color: #abb2bf"> 9 + 56      =  65 字节 body</span></span>
+<span class="line"><span style="color: #abb2bf"> 2 + 2 + 65  =  69 字节 Base64 输入</span></span>
+<span class="line"><span style="color: #abb2bf">10 + 92      = 102 个 ASCII 字节</span></span></code></pre></div></div></figure>
+
+<p>因此最终输出保留了完整 context，而不是只包含摘要。2 字节 mask 用于外层交替 XOR，第一字节使用 <code>mask2[0]</code>。</p>
+<h3 id="3-4-context56-里面有什么"><a href="#3-4-context56-里面有什么" class="headerlink" title="3.4 context56 里面有什么"></a>3.4 context56 里面有什么</h3><p>从输出反解 context 可以帮助识别布局；要弄清字段来源，还要继续向前追踪签名前的内存复制、计数器和 API 状态。</p>
+<table>
+<thead>
+<tr>
+<th>context 切片</th>
+<th>已定位的内容 &#x2F; 处理</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>[0:4]</code></td>
+<td>内部 u32 调用计数递增，按 LE 保存</td>
+</tr>
+<tr>
+<td><code>[4:12]</code></td>
+<td>两个标量，共 8 字节，完整含义仍未明确</td>
+</tr>
+<tr>
+<td><code>[12:36]</code></td>
+<td>对 stored UMT 的 6 个 LE u32 逐个变换得到</td>
+</tr>
+<tr>
+<td><code>[36:46]</code></td>
+<td>10 字节版本块；当前输入为 <code>7.2.0^^^^^</code>，经过 XOR &#x2F; rotate 等处理</td>
+</tr>
+<tr>
+<td><code>[46]</code></td>
+<td>flags 字节，其各位生成逻辑仍有待追踪</td>
+</tr>
+<tr>
+<td><code>[47:49]</code></td>
+<td>正常非负、无溢出路径中，当前秒与 API 条目参考秒的差值除以 60，LE u16</td>
+</tr>
+<tr>
+<td><code>[49:52]</code></td>
+<td>3 字节尾部状态，完整含义尚未明确</td>
+</tr>
+<tr>
+<td><code>[52:56]</code></td>
+<td>对应 API 条目的 u32 计数</td>
+</tr>
+</tbody></table>
+<p>API 状态查找使用 <code>bizId@api</code> 的 raw CRC-32：反射多项式 <code>0xedb88320</code>，初值 0、无最终 XOR。它与常见库函数默认的 CRC-32 参数不同。</p>
+<p>计数器、API 条目时间、版本和 UMT 都说明 context 带有运行状态。某个内部计数恰好与 requestId 数值相同，也不能据此认定它直接来自 requestId。</p>
+<p>另一个要区分的值是 VM 内存表示掩码：本批观察到单字节 <code>0x27</code>，复制源可能仍带着这层表示。它与 x-sign 的 2 字节输出 mask 不是同一层，应按同次 VM state 中的值还原。</p>
+<h2 id="4-x-mini-wua：设备-payload、随机状态与分块包装"><a href="#4-x-mini-wua：设备-payload、随机状态与分块包装" class="headerlink" title="4. x-mini-wua：设备 payload、随机状态与分块包装"></a>4. x-mini-wua：设备 payload、随机状态与分块包装</h2><h3 id="4-1-从-8-字节处理边界定位-DES"><a href="#4-1-从-8-字节处理边界定位-DES" class="headerlink" title="4.1 从 8 字节处理边界定位 DES"></a>4.1 从 8 字节处理边界定位 DES</h3><p>当前样本中，<code>main +0xe09e4</code> 的 type19&#x2F;op1 路径处理原地 8 字节块。分析这里时，要先确认参数是原始块指针，而不是另一层字符串描述符，再跟踪块的输入与输出。</p>
+<p>当前版本的 DES key 为 ASCII <code>639d7z1a</code>，来自主库中的编码 bit-key。继续追踪外层循环后，可以发现其中有一个块走特殊 XOR 分支，其余块进入 DES。</p>
+<p><img onerror="imgOnError(this);" data-fancybox="gallery" src="/skuukzky.github.io/2026/11/09/sgmain-four-parameters/assets/sgmain-miniwua-pipeline.png" alt="mini-WUA 的 CRC、掩码、DES 特殊块及 payload 分段" data-caption="mini-WUA 的 CRC、掩码、DES 特殊块及 payload 分段" loading="lazy"></p>
+<p><em>图 3：当前 130 字节 payload 的正常路径。<a href="/skuukzky.github.io/2026/11/09/sgmain-four-parameters/assets/sgmain-miniwua-pipeline.svg">SVG 源图</a>。</em></p>
+<h3 id="4-2-明文-frame-与-CRC"><a href="#4-2-明文-frame-与-CRC" class="headerlink" title="4.2 明文 frame 与 CRC"></a>4.2 明文 frame 与 CRC</h3><p>进入 XOR &#x2F; DES 之前，frame 的布局为：</p>
+<table>
+<thead>
+<tr>
+<th>frame 切片</th>
+<th>内容</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>[0:2]</code></td>
+<td>LE16 <code>(mode &lt;&lt; 10) | selector</code>；本批 mode 为 1，selector 范围为 0..254</td>
+</tr>
+<tr>
+<td><code>[2:3]</code></td>
+<td>marker，本批为 <code>0x21</code></td>
+</tr>
+<tr>
+<td><code>[3:5]</code></td>
+<td>两字节 mask，来自混合随机结果 <code>% 65535</code>，按 BE16 保存</td>
+</tr>
+<tr>
+<td><code>[5:9]</code></td>
+<td>BE32 校验值</td>
+</tr>
+<tr>
+<td><code>[9:]</code></td>
+<td>当前正常样本的 130 字节 payload</td>
+</tr>
+</tbody></table>
+<p>校验值先取标准 <code>CRC32(payload)</code>，再用这个已经终结的数值，对 mask 的两个字节分别做 raw reflected CRC 更新。等价表达式为：</p>
+<figure class="shiki text"><div class='codeblock'><div class="gutter"><pre><span class="line">1</span><br></pre></div><div class="code"><pre class="shiki one-dark-pro"><code><span class="line"><span style="color: #abb2bf">crc = zlib.crc32(mask2, zlib.crc32(payload) ^ 0xffffffff) ^ 0xffffffff</span></span></code></pre></div></div></figure>
+
+<p>这与直接计算 <code>zlib.crc32(payload + mask2)</code> 不同。</p>
+<p>随后从 frame 偏移 5 开始，逐字节处理：</p>
+<figure class="shiki text"><div class='codeblock'><div class="gutter"><pre><span class="line">1</span><br></pre></div><div class="code"><pre class="shiki one-dark-pro"><code><span class="line"><span style="color: #abb2bf">frame[i] ^= mask2[(i + 1) % 2]</span></span></code></pre></div></div></figure>
+
+<p>这里 <code>i</code> 是 frame 的绝对偏移，所以 <code>frame[5]</code> 使用的是 <code>mask2[0]</code>。</p>
+<h3 id="4-3-padding、特殊块和-Base64"><a href="#4-3-padding、特殊块和-Base64" class="headerlink" title="4.3 padding、特殊块和 Base64"></a>4.3 padding、特殊块和 Base64</h3><p>padding 只作用于 <code>frame[2:]</code>：块不完整时补 <code>padding</code> 个 <code>padding</code>；已经对齐时不再追加整块。这与标准 PKCS#7 的对齐处理不同。</p>
+<p>当前 139 字节 frame 补 7 字节，得到 146 字节。去掉头部两字节后，正好有 18 个 8 字节块：</p>
+<figure class="shiki text"><div class='codeblock'><div class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br></pre></div><div class="code"><pre class="shiki one-dark-pro"><code><span class="line"><span style="color: #abb2bf">N = (len(frame) - 2) // 8</span></span>
+<span class="line"><span style="color: #abb2bf">special_block = selector % N</span></span>
+<span class="line"><span style="color: #abb2bf"></span></span>
+<span class="line"><span style="color: #abb2bf">块索引 == special_block：8 字节各自 XOR selector</span></span>
+<span class="line"><span style="color: #abb2bf">其他块：DES-ECB encryption</span></span>
+<span class="line"><span style="color: #abb2bf"></span></span>
+<span class="line"><span style="color: #abb2bf">x_mini_wua = &quot;a&quot; + Base64(处理后的 frame)</span></span></code></pre></div></div></figure>
+
+<p>这解释了为什么 18 个块只有 17 次 DES 调用。selector 选择的是外层数据块，DES 内部仍执行标准轮函数；<code>% N</code> 也不能固定写成 <code>% 16</code>。</p>
+<p>146 字节经 Base64 后是 196 个字符，再加上前缀 <code>a</code>，得到当前样本的 197 字符输出。</p>
+<h3 id="4-4-130-字节-payload-的来源"><a href="#4-4-130-字节-payload-的来源" class="headerlink" title="4.4 130 字节 payload 的来源"></a>4.4 130 字节 payload 的来源</h3><p>沿 builder 的输入和逐字段追加过程，可以把 payload 拆成以下部分：</p>
+<table>
+<thead>
+<tr>
+<th>payload 切片</th>
+<th>内容</th>
+<th align="right">长度</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>[0:5]</code></td>
+<td>正常路径内部头 <code>00 1d 04 00 00</code>，其中段数会最终回填</td>
+<td align="right">5</td>
+</tr>
+<tr>
+<td><code>[5:88]</code></td>
+<td><code>0x52</code> + 82 字节缓存</td>
+<td align="right">83</td>
+</tr>
+<tr>
+<td><code>[88:94]</code></td>
+<td><code>0x05</code> + 5 字节状态</td>
+<td align="right">6</td>
+</tr>
+<tr>
+<td><code>[94:105]</code></td>
+<td><code>0x0a</code> + 10 字节状态</td>
+<td align="right">11</td>
+</tr>
+<tr>
+<td><code>[105:130]</code></td>
+<td><code>0x18</code> + 24 字节动态尾部</td>
+<td align="right">25</td>
+</tr>
+</tbody></table>
+<p>这些偏移相对于 payload，换成外层 frame 偏移需要再加 9。长度和段组合属于当前正常路径，不是所有版本与分支的固定协议。</p>
+<p>两段状态来自 45 个组结果：40 个索引按“非零即 1”高位优先打包成 5 字节；19 个索引各取低 4 位，打包成 10 字节，最后低半字节补 0。</p>
+<p>动态尾部采用 <code>&gt;4BHIHHBBIHH</code>，共 24 字节，包括包名 &#x2F; 品牌索引、状态位、60 秒窗口内计数、时间、PID 和其他计数。这里的 <code>&gt;</code> 表示大端，需要分别注意字段宽度和字节序。</p>
+<p>缓存则有单独来源：onecore 的 <code>e72b</code> 与原生备用 <code>sdfsd-&#123;mode&#125;</code>。稳定出现的 82 字节不应被理解成算法常量；缓存未命中时存在返回逻辑长度 0 的路径。</p>
+<h3 id="4-5-selector-和-mask-的随机来源"><a href="#4-5-selector-和-mask-的随机来源" class="headerlink" title="4.5 selector 和 mask 的随机来源"></a>4.5 selector 和 mask 的随机来源</h3><p>本批 llc 使用 degree31 加法随机状态。两个数组项相加并截断为 u32，写回后右移一位得到随机值，两个索引循环推进。另有 mixer 状态：</p>
+<figure class="shiki text"><div class='codeblock'><div class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br></pre></div><div class="code"><pre class="shiki one-dark-pro"><code><span class="line"><span style="color: #abb2bf">new_mixer = 3*s + 19，s 为奇数</span></span>
+<span class="line"><span style="color: #abb2bf">new_mixer = 5*s + 7，s 为偶数</span></span>
+<span class="line"><span style="color: #abb2bf">结果截断为 u32；若为 0xffffffff，则再加 1 后截断</span></span>
+<span class="line"><span style="color: #abb2bf"></span></span>
+<span class="line"><span style="color: #abb2bf">mixed = ((argument_address | random_value) + new_mixer) mod 2^64</span></span>
+<span class="line"><span style="color: #abb2bf">selector = 第一次 mixed % 255</span></span>
+<span class="line"><span style="color: #abb2bf">mask_u16 = 第二次 mixed % 65535</span></span></code></pre></div></div></figure>
+
+<p>结果还混入了本次调用地址。因此，selector 和 mask 既依赖随机状态，也依赖当前调用环境，不能用任意随机数或其他进程里的旧地址代替。</p>
+<h2 id="5-x-sgext：设备前缀与有状态文本"><a href="#5-x-sgext：设备前缀与有状态文本" class="headerlink" title="5. x-sgext：设备前缀与有状态文本"></a>5. x-sgext：设备前缀与有状态文本</h2><h3 id="5-1-包装与版本选择"><a href="#5-1-包装与版本选择" class="headerlink" title="5.1 包装与版本选择"></a>5.1 包装与版本选择</h3><p>正常包装的关系为：</p>
+<figure class="shiki text"><div class='codeblock'><div class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br></pre></div><div class="code"><pre class="shiki one-dark-pro"><code><span class="line"><span style="color: #abb2bf">plain = prefix12 || marker1 || text_tail</span></span>
+<span class="line"><span style="color: #abb2bf">masked[i] = plain[i] XOR mask2[(i + 1) % 2]</span></span>
+<span class="line"><span style="color: #abb2bf">wire = 0x24 || version1 || mask2 || masked</span></span>
+<span class="line"><span style="color: #abb2bf">x_sgext = Base64(wire)</span></span></code></pre></div></div></figure>
+
+<p>sgext 的第一个 plain 字节使用 <code>mask2[1]</code>，与 x-sign body 的起始方向不同。</p>
+<p>版本选择按配置优先级进行：默认 14，依次检查 config2006、2008、2003、2001 的 signed32 正值，分别改为 15、16、17、18，后者覆盖前者。包内初始配置与当前进程配置也应区分。</p>
+<p>解开外层后，当前正常样本包含 12 字节前缀、一个 marker 和以 <code>#</code> 分隔的状态文本。分析重点随之转向：每一段文本由哪个字段、桥接调用或缓存产生。</p>
+<h3 id="5-2-12-字节前缀如何生成"><a href="#5-2-12-字节前缀如何生成" class="headerlink" title="5.2 12 字节前缀如何生成"></a>5.2 12 字节前缀如何生成</h3><p>初始化路径获取 SGLib 目录，以及 <code>/data/system</code>、<code>/data/app</code>、<code>/sdcard/android</code> 的 inode。SGLib 来自 <code>Context.getDir(&quot;SGLib&quot;, 0)</code>，与其他存储处理中使用的 <code>files</code> 目录不同。</p>
+<p>每个 inode 先按 signed64 十进制格式化到 8 字节缓冲，只保留最多 7 个 ASCII 字节。设这一处理为 <code>T(x)</code>，<code>C</code> 为 init&#x3D;0、xorout&#x3D;0 的 raw reflected CRC-32，则前缀由三个 LE u32 组成：</p>
+<figure class="shiki text"><div class='codeblock'><div class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br></pre></div><div class="code"><pre class="shiki one-dark-pro"><code><span class="line"><span style="color: #abb2bf">C(T(SGLib inode)) XOR 0x38c97a04</span></span>
+<span class="line"><span style="color: #abb2bf">C(T(/data/system inode)) XOR 0x38c97a04</span></span>
+<span class="line"><span style="color: #abb2bf">C(T(/data/app inode) || T(/sdcard/android inode)) XOR 0x38c97a04</span></span></code></pre></div></div></figure>
+
+<p>这里的截断会直接改变 CRC。SGLib 路径缺失时首项为 0；路径存在但 <code>stat</code> 失败，则按字符串 <code>&quot;0&quot;</code> 参与计算，两种情况不同。</p>
+<p>缓存还有单字节 XOR 表示，在写入和输出读取时各做一次，两次抵消。跟踪字段时，需要区分缓存字节与最终输出字节。</p>
+<h3 id="5-3-状态文本的代表性字段"><a href="#5-3-状态文本的代表性字段" class="headerlink" title="5.3 状态文本的代表性字段"></a>5.3 状态文本的代表性字段</h3><p>当前有 44 项的正常布局中，字段号从 0 开始：</p>
+<table>
+<thead>
+<tr>
+<th>字段</th>
+<th>来源 &#x2F; 格式</th>
+<th>需要注意的含义</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>0–1</td>
+<td>初始化时的 Android UID &#x2F; PID，<code>%d#%d</code></td>
+<td>系统 UID 与 INPUT 中的账号 <code>uid</code> 不同</td>
+</tr>
+<tr>
+<td>2</td>
+<td>按 bizId 维护的 u32 计数</td>
+<td>存储回卷与 signed32 文本输出分别处理</td>
+</tr>
+<tr>
+<td>4</td>
+<td>初始化时保存的秒值</td>
+<td>不是每次请求的 <code>t</code></td>
+</tr>
+<tr>
+<td>18–24</td>
+<td>多组计数与队列状态，hex 文本</td>
+<td>来源是运行时状态，不是固定填零</td>
+</tr>
+<tr>
+<td>38</td>
+<td>requestId 相关桥 35 的返回状态</td>
+<td>按查询前缀消费首条命中队列项，随后删除</td>
+</tr>
+<tr>
+<td>40</td>
+<td>SDS 证书比较状态的首个非零缓存</td>
+<td>后续 SDS 变化不一定同步改变此字段</td>
+</tr>
+<tr>
+<td>41</td>
+<td>SDK 版本压缩为 3 字节后 Base64</td>
+<td>当前 <code>6.6.230703 → cc02bf → zAK/</code></td>
+</tr>
+<tr>
+<td>42</td>
+<td>首次 SGLib 路径分类结果</td>
+<td>分类结果会缓存</td>
+</tr>
+<tr>
+<td>43</td>
+<td>两个低 16 位计数，用 <code>%4x%4x</code> 格式化</td>
+<td>宽度不足使用空格填充</td>
+</tr>
+</tbody></table>
+<p>有些字段先格式化为十六进制，再只取第一个字符。这与“取低 4 位”不同：文本 <code>12</code> 的首字符是 <code>1</code>，低半字节却是 <code>2</code>。<code>%4x</code> 产生的前导空格也属于实际数据，不能替换成 <code>%04x</code> 或随意去掉。</p>
+<p>配置还控制可选字段，某些桥返回值本身含有 <code>#</code>，所以 44 项只是当前布局，不能作为所有 sgext 的固定字段数。</p>
+<h3 id="5-4-状态变化与-mask-来源"><a href="#5-4-状态变化与-mask-来源" class="headerlink" title="5.4 状态变化与 mask 来源"></a>5.4 状态变化与 mask 来源</h3><p>字段 40 展示了一个典型缓存规则：桥 53 为 0 时继续重试，一旦得到非零值就保存。SDS 状态从 <code>0 → 12 → 3</code> 变化时，sgext 可以输出 <code>0 → c → c</code>，因为最后一步仍使用已缓存的 12。</p>
+<p>这类字段不能只恢复一次格式化表达式，还要追踪何时读、何时更新、何时保持旧值。</p>
+<p>sgext 掩码依赖的 <code>randomWrapper</code> 连接到 Android libc 的 <code>random/srandom</code>，与 mini-WUA 的 llc 随机数组是不同的状态来源。即使混合公式相似，也不能将两者合并成同一份随机状态。</p>
+<h2 id="6-x-umt：来源选择与签名中的-24-字节表示"><a href="#6-x-umt：来源选择与签名中的-24-字节表示" class="headerlink" title="6. x-umt：来源选择与签名中的 24 字节表示"></a>6. x-umt：来源选择与签名中的 24 字节表示</h2><h3 id="6-1-原生选择器"><a href="#6-1-原生选择器" class="headerlink" title="6.1 原生选择器"></a>6.1 原生选择器</h3><p><code>unifiedsec</code> 通过桥 <code>(2,23,8,0)</code> 取得描述符，写入 x-umt 输出槽。当前 securitybody 的注册入口为 <code>+0x1e4ec</code>，成功分配路径按顺序选择：</p>
+<ol>
+<li>优先读取 token 描述符，长度按 signed32 比较，大于 31 字节才接受。</li>
+<li>首项未命中或长度不足时，调用桥 <code>(1,9,2,111)</code> 获取当前 UTDID，按 C 字符串处理，非空即接受。</li>
+<li>两项都没有得到可接受结果时，返回 24 个 ASCII 字符 <code>0</code>。</li>
+</ol>
+<p>最后一项是 24 个 <code>0x30</code> 字节，而非 24 个二进制零。它属于退化分支，不能当作正常 token 默认值。</p>
+<p>桥 111 后面也会访问 <code>LOCAL_DEVICE_INFO</code>，但返回的是当前 getter 的结果；当前值为空时，旧缓存不会自动补位。</p>
+<h3 id="6-2-两套缓存的解包方向"><a href="#6-2-两套缓存的解包方向" class="headerlink" title="6.2 两套缓存的解包方向"></a>6.2 两套缓存的解包方向</h3><table>
+<thead>
+<tr>
+<th>来源</th>
+<th>UMT 字段</th>
+<th>处理方向</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>onecore 文件 <code>files/.5bbf/one-&#123;mode&#125;-0</code></td>
+<td><code>f136</code></td>
+<td>Base64 → AES-CBC → padding → zlib → 首个 NUL 前的 token 字节</td>
+</tr>
+<tr>
+<td>SGLib 下的 <code>SG_INNER_DATA_AVMP</code></td>
+<td><code>SGSAFETOKEN_IN</code> 内的 <code>stid45-&#123;mode&#125;</code></td>
+<td>外层 SDS &#x2F; AES 与内层 JSON → <code>009&amp;</code> &#x2F; v9 解包 → token 字节</td>
+</tr>
+</tbody></table>
+<p>这里应与 mini-WUA 的缓存区分：onecore 的 mini 键是 <code>e72b</code>，原生备用 mini 键是 <code>sdfsd-&#123;mode&#125;</code>。mini 的解包还有后续 Base64 层，这一层不能机械地套到 <code>f136</code> 或 UMT 上。</p>
+<p>onecore 接受 token 后，先替换内存，再持久化 <code>f136</code>，随后处理受条件控制的 <code>umid_v1</code> 镜像。持久化失败不会自动回滚前面的内存替换。原生缓存刷新还有“值缺失或变化才写 <code>stid45</code>”的条件。</p>
+<h3 id="6-3-stored-UMT-如何进入-context"><a href="#6-3-stored-UMT-如何进入-context" class="headerlink" title="6.3 stored UMT 如何进入 context"></a>6.3 stored UMT 如何进入 context</h3><p><img onerror="imgOnError(this);" data-fancybox="gallery" src="/skuukzky.github.io/2026/11/09/sgmain-four-parameters/assets/sgmain-umt-state.png" alt="UMT 的来源、缓存和 24 字节表示" data-caption="UMT 的来源、缓存和 24 字节表示" loading="lazy"></p>
+<p><em>图 4：缓存文本、header 与内部 stored UMT 的关系。<a href="/skuukzky.github.io/2026/11/09/sgmain-four-parameters/assets/sgmain-umt-state.svg">SVG 源图</a>。</em></p>
+<p>签名前的 AVMP heap 中保存着一份 24 字节 stored UMT。去除 VM 内存表示掩码后，将它分成 6 个 LE u32，逐个计算：</p>
+<figure class="shiki text"><div class='codeblock'><div class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></div><div class="code"><pre class="shiki one-dark-pro"><code><span class="line"><span style="color: #abb2bf">raw_word = ROL32(stored_word, 7) XOR 0x2cabac28</span></span>
+<span class="line"><span style="color: #abb2bf">raw_umt24 = 按 LE u32 顺序拼接这六个结果</span></span></code></pre></div></div></figure>
+
+<p>在当前正常样本里，它与 context、header 有如下关系：</p>
+<figure class="shiki text"><div class='codeblock'><div class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></div><div class="code"><pre class="shiki one-dark-pro"><code><span class="line"><span style="color: #abb2bf">raw_umt24 == context56[12:36]</span></span>
+<span class="line"><span style="color: #abb2bf">Base64(raw_umt24) == 同次 x-umt</span></span></code></pre></div></div></figure>
+
+<p>24 字节恰好对应 32 个 Base64 字符。但原生选择器还接受其他长度和回退结果，不能规定所有 x-umt 都必须采用这一形态。</p>
+<p>磁盘 token、header 文本与 AVMP stored24 是三个不同表示。这里已经能说明 stored24 到 context &#x2F; header 的变换，首次 token 写入 stored24 的完整过程仍未闭合，不能直接将磁盘字节填进 context。</p>
+
+    
+  </article>
+
+  
+      
+    <div class="nexmoe-post-copyright">
+        <strong>本文作者：</strong>skuukzky<br>
+        <strong>本文链接：</strong><a href="https://lpy30m.github.io/skuukzky.github.io/2026/11/09/sgmain-four-parameters/" title="https:&#x2F;&#x2F;lpy30m.github.io&#x2F;skuukzky.github.io&#x2F;2026&#x2F;11&#x2F;09&#x2F;sgmain-four-parameters&#x2F;" target="_blank" rel="noopener">https:&#x2F;&#x2F;lpy30m.github.io&#x2F;skuukzky.github.io&#x2F;2026&#x2F;11&#x2F;09&#x2F;sgmain-four-parameters&#x2F;</a><br>
+        
+            <strong>版权声明：</strong>本文采用 <a href="https://creativecommons.org/licenses/by-nc-sa/3.0/cn/deed.zh" target="_blank">CC BY-NC-SA 3.0 CN</a> 协议进行许可
+
+        
+    </div>
+
+
+  
+  
+  <div class="nexmoe-post-meta nexmoe-rainbow">
+   
+    
+        <a class="nexmoefont icon-tag-fill -none-link" href="/skuukzky.github.io/tags/ARM64/" rel="tag">ARM64</a> <a class="nexmoefont icon-tag-fill -none-link" href="/skuukzky.github.io/tags/Android/" rel="tag">Android</a> <a class="nexmoefont icon-tag-fill -none-link" href="/skuukzky.github.io/tags/SecurityGuard/" rel="tag">SecurityGuard</a>
+    
+</div>
+  
+  
+    <script async src="/skuukzky.github.io/js/copy-codeblock.js?v=1794232917858"></script>
+  
+
+  
+      <div class="nexmoe-post-footer">
+          <script src="https://giscus.app/client.js"
+    data-repo="lpy30m/skuukzky.github.io"
+    data-repo-id="R_kgDOMnIPZw"
+    data-category="General"
+    data-category-id="DIC_kwDOMnIPZ84Ch3f5"
+    data-mapping="pathname"
+    data-strict="0"
+    data-reactions-enabled="1"
+    data-emit-metadata="0"
+    data-input-position="top"
+    data-theme="preferred_color_scheme"
+    data-lang="zh-CN"
+    data-loading="lazy"
+    crossorigin="anonymous"
+    async>
+</script>
+
+      </div>
+  
+</div></div><div class="nexmoe-post-right">    <div class="nexmoe-fixed">
+        <div class="nexmoe-tool">
+
+            
+
+            
+            
+            <button class="mdui-fab catalog" style="overflow:unset;">
+                <i class="nexmoefont icon-i-catalog"></i>
+                <div class="nexmoe-toc">
+                    <ol class="toc"><li class="toc-item toc-level-1"><a class="toc-link" href="#%E7%9B%92%E9%A9%AC%E5%9B%9B%E4%B8%AA%E7%AD%BE%E5%90%8D%E5%8F%82%E6%95%B0%E5%88%86%E6%9E%90%EF%BC%9Ax-sign%E3%80%81mini-WUA%E3%80%81sgext-%E4%B8%8E-UMT"><span class="toc-number">1.</span> <span class="toc-text">盒马四个签名参数分析：x-sign、mini-WUA、sgext 与 UMT</span></a><ol class="toc-child"><li class="toc-item toc-level-2"><a class="toc-link" href="#1-%E5%9B%9B%E4%B8%AA%E5%8F%82%E6%95%B0%E4%B9%8B%E9%97%B4%E7%9A%84%E5%85%B3%E7%B3%BB"><span class="toc-number">1.1.</span> <span class="toc-text">1. 四个参数之间的关系</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#2-%E5%85%88%E5%9B%BA%E5%AE%9A%E8%AF%B7%E6%B1%82%E5%85%A5%E5%8F%A3%E4%B8%8E-trace-%E4%B8%AD%E7%9A%84%E6%95%B0%E6%8D%AE%E8%BE%B9%E7%95%8C"><span class="toc-number">1.2.</span> <span class="toc-text">2. 先固定请求入口与 trace 中的数据边界</span></a><ol class="toc-child"><li class="toc-item toc-level-3"><a class="toc-link" href="#2-1-%E5%8E%9F%E5%A7%8B-data%E3%80%81INPUT-%E4%B8%8E-HTTP-%E7%BC%96%E7%A0%81"><span class="toc-number">1.2.1.</span> <span class="toc-text">2.1 原始 data、INPUT 与 HTTP 编码</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#2-2-%E4%BB%8E-Java-%E8%B0%83%E7%94%A8%E8%B7%9F%E5%88%B0-native-%E5%92%8C-VM"><span class="toc-number">1.2.2.</span> <span class="toc-text">2.2 从 Java 调用跟到 native 和 VM</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#2-3-ext2-%E7%9A%84%E5%85%AD%E4%B8%AA%E5%8F%82%E6%95%B0%E6%A7%BD"><span class="toc-number">1.2.3.</span> <span class="toc-text">2.3 ext2 的六个参数槽</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#2-4-trace-%E4%B8%AD%E9%87%8D%E7%82%B9%E7%9C%8B%E5%93%AA%E4%BA%9B%E5%AD%97%E6%AE%B5"><span class="toc-number">1.2.4.</span> <span class="toc-text">2.4 trace 中重点看哪些字段</span></a></li></ol></li><li class="toc-item toc-level-2"><a class="toc-link" href="#3-x-sign%EF%BC%9A%E8%AF%B7%E6%B1%82%E6%91%98%E8%A6%81%E4%B8%8E-56-%E5%AD%97%E8%8A%82%E4%B8%8A%E4%B8%8B%E6%96%87"><span class="toc-number">1.3.</span> <span class="toc-text">3. x-sign：请求摘要与 56 字节上下文</span></a><ol class="toc-child"><li class="toc-item toc-level-3"><a class="toc-link" href="#3-1-%E5%85%88%E6%89%BE%E5%88%B0-16-%E5%AD%97%E8%8A%82%E6%91%98%E8%A6%81%E7%9A%84%E6%9D%A5%E6%BA%90"><span class="toc-number">1.3.1.</span> <span class="toc-text">3.1 先找到 16 字节摘要的来源</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#3-2-%E4%BB%8E%E8%AE%BF%E5%AD%98%E7%9C%8B%E5%87%BA-SHA-1-%E7%9A%84%E5%AE%8C%E6%95%B4%E6%B6%88%E6%81%AF"><span class="toc-number">1.3.2.</span> <span class="toc-text">3.2 从访存看出 SHA-1 的完整消息</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#3-3-%E4%BB%8E-SHA-1-%E8%BE%93%E5%87%BA%E5%88%B0%E6%9C%80%E7%BB%88-x-sign"><span class="toc-number">1.3.3.</span> <span class="toc-text">3.3 从 SHA-1 输出到最终 x-sign</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#3-4-context56-%E9%87%8C%E9%9D%A2%E6%9C%89%E4%BB%80%E4%B9%88"><span class="toc-number">1.3.4.</span> <span class="toc-text">3.4 context56 里面有什么</span></a></li></ol></li><li class="toc-item toc-level-2"><a class="toc-link" href="#4-x-mini-wua%EF%BC%9A%E8%AE%BE%E5%A4%87-payload%E3%80%81%E9%9A%8F%E6%9C%BA%E7%8A%B6%E6%80%81%E4%B8%8E%E5%88%86%E5%9D%97%E5%8C%85%E8%A3%85"><span class="toc-number">1.4.</span> <span class="toc-text">4. x-mini-wua：设备 payload、随机状态与分块包装</span></a><ol class="toc-child"><li class="toc-item toc-level-3"><a class="toc-link" href="#4-1-%E4%BB%8E-8-%E5%AD%97%E8%8A%82%E5%A4%84%E7%90%86%E8%BE%B9%E7%95%8C%E5%AE%9A%E4%BD%8D-DES"><span class="toc-number">1.4.1.</span> <span class="toc-text">4.1 从 8 字节处理边界定位 DES</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#4-2-%E6%98%8E%E6%96%87-frame-%E4%B8%8E-CRC"><span class="toc-number">1.4.2.</span> <span class="toc-text">4.2 明文 frame 与 CRC</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#4-3-padding%E3%80%81%E7%89%B9%E6%AE%8A%E5%9D%97%E5%92%8C-Base64"><span class="toc-number">1.4.3.</span> <span class="toc-text">4.3 padding、特殊块和 Base64</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#4-4-130-%E5%AD%97%E8%8A%82-payload-%E7%9A%84%E6%9D%A5%E6%BA%90"><span class="toc-number">1.4.4.</span> <span class="toc-text">4.4 130 字节 payload 的来源</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#4-5-selector-%E5%92%8C-mask-%E7%9A%84%E9%9A%8F%E6%9C%BA%E6%9D%A5%E6%BA%90"><span class="toc-number">1.4.5.</span> <span class="toc-text">4.5 selector 和 mask 的随机来源</span></a></li></ol></li><li class="toc-item toc-level-2"><a class="toc-link" href="#5-x-sgext%EF%BC%9A%E8%AE%BE%E5%A4%87%E5%89%8D%E7%BC%80%E4%B8%8E%E6%9C%89%E7%8A%B6%E6%80%81%E6%96%87%E6%9C%AC"><span class="toc-number">1.5.</span> <span class="toc-text">5. x-sgext：设备前缀与有状态文本</span></a><ol class="toc-child"><li class="toc-item toc-level-3"><a class="toc-link" href="#5-1-%E5%8C%85%E8%A3%85%E4%B8%8E%E7%89%88%E6%9C%AC%E9%80%89%E6%8B%A9"><span class="toc-number">1.5.1.</span> <span class="toc-text">5.1 包装与版本选择</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#5-2-12-%E5%AD%97%E8%8A%82%E5%89%8D%E7%BC%80%E5%A6%82%E4%BD%95%E7%94%9F%E6%88%90"><span class="toc-number">1.5.2.</span> <span class="toc-text">5.2 12 字节前缀如何生成</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#5-3-%E7%8A%B6%E6%80%81%E6%96%87%E6%9C%AC%E7%9A%84%E4%BB%A3%E8%A1%A8%E6%80%A7%E5%AD%97%E6%AE%B5"><span class="toc-number">1.5.3.</span> <span class="toc-text">5.3 状态文本的代表性字段</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#5-4-%E7%8A%B6%E6%80%81%E5%8F%98%E5%8C%96%E4%B8%8E-mask-%E6%9D%A5%E6%BA%90"><span class="toc-number">1.5.4.</span> <span class="toc-text">5.4 状态变化与 mask 来源</span></a></li></ol></li><li class="toc-item toc-level-2"><a class="toc-link" href="#6-x-umt%EF%BC%9A%E6%9D%A5%E6%BA%90%E9%80%89%E6%8B%A9%E4%B8%8E%E7%AD%BE%E5%90%8D%E4%B8%AD%E7%9A%84-24-%E5%AD%97%E8%8A%82%E8%A1%A8%E7%A4%BA"><span class="toc-number">1.6.</span> <span class="toc-text">6. x-umt：来源选择与签名中的 24 字节表示</span></a><ol class="toc-child"><li class="toc-item toc-level-3"><a class="toc-link" href="#6-1-%E5%8E%9F%E7%94%9F%E9%80%89%E6%8B%A9%E5%99%A8"><span class="toc-number">1.6.1.</span> <span class="toc-text">6.1 原生选择器</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#6-2-%E4%B8%A4%E5%A5%97%E7%BC%93%E5%AD%98%E7%9A%84%E8%A7%A3%E5%8C%85%E6%96%B9%E5%90%91"><span class="toc-number">1.6.2.</span> <span class="toc-text">6.2 两套缓存的解包方向</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#6-3-stored-UMT-%E5%A6%82%E4%BD%95%E8%BF%9B%E5%85%A5-context"><span class="toc-number">1.6.3.</span> <span class="toc-text">6.3 stored UMT 如何进入 context</span></a></li></ol></li></ol></li></ol>
+                </div>
+            </button>
+            
+
+            
+
+            <a href="#nexmoe-content" class="backtop toc-link" aria-label="Back To Top" title="top"><button class="mdui-fab mdui-ripple"><i class="nexmoefont icon-caret-top"></i></button></a>
+        </div>
+    </div>
+</div></div><div id="nexmoe-footer"><!--!--></div><div id="nexmoe-search-space"><div class="search-container"><div class="search-header"><div class="search-input-container"><input class="search-input" type="text" placeholder="搜索" onInput="sinput();"></div><a class="search-close" onclick="sclose();">×</a></div><div class="search-body"></div></div></div><div><script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-2058306854838448" crossorigin="anonymous"></script>
+</div><!-- hexo injector body_end start -->
+  <script>
+  const CODE_CONFIG = {
+    beautify: false,
+    highlightCopy: true,
+    highlightLang: false,
+    highlightHeightLimit: 360,
+    isHighlightShrink: false,
+    copy: {
+      success: 'Copy Success',
+      error: 'Copy Error',
+      noSupport: 'Browser Not Support',
+    }
+  };
+  console.log(
+    `%c hexo-shiki-plugin %c v1.0.27 %c https://github.com/nova1751/hexo-shiki-plugin`,
+    "color: #fff; background: #5f5f5f",
+    "color: #fff; background: #80c8f8",
+    ""
+  );
+  </script>
+  <!-- hexo injector body_end end --></body></html>

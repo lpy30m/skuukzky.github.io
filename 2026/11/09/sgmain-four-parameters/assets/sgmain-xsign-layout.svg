@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1480" height="1120" viewBox="0 0 1480 1120" role="img" aria-labelledby="title-sgmain-xsign-layout">
+<title id="title-sgmain-xsign-layout">x-sign：从 113 字节消息到 102 字节返回</title>
+<style>text{font-family:"Microsoft YaHei","Noto Sans CJK SC","PingFang SC",sans-serif}</style>
+<rect width="100%" height="100%" fill="#f5f7fb"/>
+<text x="60" y="30" dominant-baseline="text-before-edge" font-size="18" font-weight="700" fill="#536780">ANDROID  /  SIGNATURE ANALYSIS</text>
+<text x="60" y="68" dominant-baseline="text-before-edge" font-size="38" font-weight="700" fill="#17263d">x-sign：从 113 字节消息到 102 字节返回</text>
+<text x="60" y="122" dominant-baseline="text-before-edge" font-size="22" font-weight="400" fill="#536780">依次展开消息摘要、上下文与编码层；|| 表示字节拼接。</text>
+<text x="60" y="184" dominant-baseline="text-before-edge" font-size="27" font-weight="700" fill="#17263d">01  SHA-1 消息：113 字节</text>
+<rect x="60" y="232" width="270" height="104" rx="18" fill="#eaf2ff" stroke="#b6cdf0" stroke-width="2"/>
+<text x="82" y="252" dominant-baseline="text-before-edge" font-size="28" font-weight="700" fill="#17263d">digest16</text>
+<text x="82" y="294" dominant-baseline="text-before-edge" font-size="24" font-weight="400" fill="#536780">16 字节</text>
+<rect x="330" y="232" width="500" height="104" rx="18" fill="#fff3df" stroke="#ebca8f" stroke-width="2"/>
+<text x="352" y="252" dominant-baseline="text-before-edge" font-size="28" font-weight="700" fill="#17263d">material41</text>
+<text x="352" y="294" dominant-baseline="text-before-edge" font-size="24" font-weight="400" fill="#536780">9 字节 + 32 个 ASCII 字符</text>
+<rect x="830" y="232" width="590" height="104" rx="18" fill="#e7f6f1" stroke="#a1d7c5" stroke-width="2"/>
+<text x="852" y="252" dominant-baseline="text-before-edge" font-size="28" font-weight="700" fill="#17263d">context56</text>
+<text x="852" y="294" dominant-baseline="text-before-edge" font-size="24" font-weight="400" fill="#536780">56 字节：UMT / 版本 / 计数与状态</text>
+<polyline points="740,336 740,386" fill="none" stroke="#8193ab" stroke-width="3"/>
+<polygon points="740.00,386.00 734.25,375.47 745.75,375.47" fill="#8193ab"/>
+<rect x="60" y="386" width="1360" height="140" rx="18" fill="#ffffff" stroke="#ccd6e2" stroke-width="2"/>
+<text x="82" y="406" dominant-baseline="text-before-edge" font-size="28" font-weight="700" fill="#17263d">SHA-1 → 20 字节摘要；取 digest[5:14] 共 9 字节</text>
+<text x="82" y="448" dominant-baseline="text-before-edge" font-size="24" font-weight="400" fill="#536780">9 + 56 = 65 字节；用 mask2 按 [0, 1, 0, 1, …] 交替 XOR。</text>
+<text x="60" y="565" dominant-baseline="text-before-edge" font-size="27" font-weight="700" fill="#17263d">02  Base64 输入：69 字节</text>
+<rect x="60" y="616" width="220" height="104" rx="18" fill="#f0ecfb" stroke="#cbbbe9" stroke-width="2"/>
+<text x="82" y="636" dominant-baseline="text-before-edge" font-size="28" font-weight="700" fill="#17263d">00 02</text>
+<text x="82" y="678" dominant-baseline="text-before-edge" font-size="24" font-weight="400" fill="#536780">2 字节头部</text>
+<rect x="280" y="616" width="210" height="104" rx="18" fill="#fff3df" stroke="#ebca8f" stroke-width="2"/>
+<text x="302" y="636" dominant-baseline="text-before-edge" font-size="28" font-weight="700" fill="#17263d">mask2</text>
+<text x="302" y="678" dominant-baseline="text-before-edge" font-size="24" font-weight="400" fill="#536780">2 字节</text>
+<rect x="490" y="616" width="930" height="104" rx="18" fill="#e7f6f1" stroke="#a1d7c5" stroke-width="2"/>
+<text x="512" y="636" dominant-baseline="text-before-edge" font-size="28" font-weight="700" fill="#17263d">XOR(digest[5:14] || context56)</text>
+<text x="512" y="678" dominant-baseline="text-before-edge" font-size="24" font-weight="400" fill="#536780">65 字节</text>
+<text x="60" y="762" dominant-baseline="text-before-edge" font-size="27" font-weight="700" fill="#17263d">03  返回：102 个 ASCII 字节</text>
+<rect x="60" y="813" width="390" height="104" rx="18" fill="#f0ecfb" stroke="#cbbbe9" stroke-width="2"/>
+<text x="82" y="833" dominant-baseline="text-before-edge" font-size="28" font-weight="700" fill="#17263d">az95hE003x</text>
+<text x="82" y="875" dominant-baseline="text-before-edge" font-size="24" font-weight="400" fill="#536780">10 字节前缀</text>
+<rect x="450" y="813" width="970" height="104" rx="18" fill="#eaf2ff" stroke="#b6cdf0" stroke-width="2"/>
+<text x="472" y="833" dominant-baseline="text-before-edge" font-size="28" font-weight="700" fill="#17263d">Base64(packed69)</text>
+<text x="472" y="875" dominant-baseline="text-before-edge" font-size="24" font-weight="400" fill="#536780">92 个字符；69 可被 3 整除，无需末尾 =</text>
+<rect x="60" y="960" width="1360" height="104" rx="18" fill="#fff3df" stroke="#ebca8f" stroke-width="2"/>
+<text x="82" y="980" dominant-baseline="text-before-edge" font-size="26" font-weight="700" fill="#17263d">材料的角色</text>
+<text x="82" y="1022" dominant-baseline="text-before-edge" font-size="24" font-weight="400" fill="#536780">material41 是 SHA-1 消息的一部分；mask2 与 VM 的 0x27 表示掩码各有用途。</text>
+<text x="60" y="1080" dominant-baseline="text-before-edge" font-size="19" font-weight="400" fill="#536780">mask2 用于外层交替 XOR；41 字节材料参与普通 SHA-1 消息拼接。</text>
+</svg>

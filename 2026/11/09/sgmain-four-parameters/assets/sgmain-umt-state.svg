@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1480" height="1000" viewBox="0 0 1480 1000" role="img" aria-labelledby="title-sgmain-umt-state">
+<title id="title-sgmain-umt-state">UMT：来源、缓存与签名中的 24 字节</title>
+<style>text{font-family:"Microsoft YaHei","Noto Sans CJK SC","PingFang SC",sans-serif}</style>
+<rect width="100%" height="100%" fill="#f5f7fb"/>
+<text x="60" y="30" dominant-baseline="text-before-edge" font-size="18" font-weight="700" fill="#536780">ANDROID  /  SIGNATURE ANALYSIS</text>
+<text x="60" y="68" dominant-baseline="text-before-edge" font-size="38" font-weight="700" fill="#17263d">UMT：来源、缓存与签名中的 24 字节</text>
+<text x="60" y="122" dominant-baseline="text-before-edge" font-size="22" font-weight="400" fill="#536780">沿来源选择、缓存解包与内部表示三条线分析 UMT。</text>
+<rect x="60" y="184" width="620" height="196" rx="18" fill="#fff3df" stroke="#ebca8f" stroke-width="2"/>
+<text x="82" y="204" dominant-baseline="text-before-edge" font-size="28" font-weight="700" fill="#17263d">原生选择器</text>
+<text x="82" y="246" dominant-baseline="text-before-edge" font-size="24" font-weight="400" fill="#536780">首选：token 描述符长度 &gt; 31</text>
+<text x="82" y="282" dominant-baseline="text-before-edge" font-size="24" font-weight="400" fill="#536780">回退：当前 UTDID getter</text>
+<text x="82" y="318" dominant-baseline="text-before-edge" font-size="24" font-weight="400" fill="#536780">均未命中：24 个 ASCII &#x27;0&#x27;（退化分支）</text>
+<rect x="740" y="184" width="680" height="196" rx="18" fill="#eaf2ff" stroke="#b6cdf0" stroke-width="2"/>
+<text x="762" y="204" dominant-baseline="text-before-edge" font-size="28" font-weight="700" fill="#17263d">缓存入口</text>
+<text x="762" y="246" dominant-baseline="text-before-edge" font-size="24" font-weight="400" fill="#536780">onecore：f136 → token 字节</text>
+<text x="762" y="282" dominant-baseline="text-before-edge" font-size="24" font-weight="400" fill="#536780">原生缓存：stid45-{mode} → token 字节</text>
+<text x="762" y="318" dominant-baseline="text-before-edge" font-size="24" font-weight="400" fill="#536780">两类缓存都需要对应的设备材料</text>
+<polyline points="740,278 680,278" fill="none" stroke="#8193ab" stroke-width="3"/>
+<polygon points="680.00,278.00 690.53,272.25 690.53,283.75" fill="#8193ab"/>
+<rect x="60" y="420" width="1360" height="66" rx="18" fill="#fff3df" stroke="#ebca8f" stroke-width="2"/>
+<text x="82" y="440" dominant-baseline="text-before-edge" font-size="26" font-weight="700" fill="#17263d">分析时区分：缓存 token 文本、x-umt header、AVMP stored UMT。</text>
+<text x="60" y="532" dominant-baseline="text-before-edge" font-size="27" font-weight="700" fill="#17263d">签名阶段的 24 字节变换</text>
+<rect x="60" y="584" width="420" height="158" rx="18" fill="#e7f6f1" stroke="#a1d7c5" stroke-width="2"/>
+<text x="82" y="604" dominant-baseline="text-before-edge" font-size="28" font-weight="700" fill="#17263d">AVMP stored UMT</text>
+<text x="82" y="646" dominant-baseline="text-before-edge" font-size="24" font-weight="400" fill="#536780">24 字节，去除 VM 表示掩码后</text>
+<text x="82" y="682" dominant-baseline="text-before-edge" font-size="24" font-weight="400" fill="#536780">取自签名前的独立内存</text>
+<rect x="530" y="584" width="430" height="158" rx="18" fill="#e7f6f1" stroke="#a1d7c5" stroke-width="2"/>
+<text x="552" y="604" dominant-baseline="text-before-edge" font-size="28" font-weight="700" fill="#17263d">按 6 个 LE u32 变换</text>
+<text x="552" y="646" dominant-baseline="text-before-edge" font-size="24" font-weight="400" fill="#536780">ROL32(word, 7)</text>
+<text x="552" y="682" dominant-baseline="text-before-edge" font-size="24" font-weight="400" fill="#536780">再 XOR 0x2cabac28</text>
+<rect x="1010" y="584" width="410" height="158" rx="18" fill="#e7f6f1" stroke="#a1d7c5" stroke-width="2"/>
+<text x="1032" y="604" dominant-baseline="text-before-edge" font-size="28" font-weight="700" fill="#17263d">raw_umt24</text>
+<text x="1032" y="646" dominant-baseline="text-before-edge" font-size="24" font-weight="400" fill="#536780">等于 context[12:36]</text>
+<text x="1032" y="682" dominant-baseline="text-before-edge" font-size="24" font-weight="400" fill="#536780">Base64 后等于同次 x-umt</text>
+<polyline points="480,663 530,663" fill="none" stroke="#8193ab" stroke-width="3"/>
+<polygon points="530.00,663.00 519.47,668.75 519.47,657.25" fill="#8193ab"/>
+<polyline points="960,663 1010,663" fill="none" stroke="#8193ab" stroke-width="3"/>
+<polygon points="1010.00,663.00 999.47,668.75 999.47,657.25" fill="#8193ab"/>
+<rect x="60" y="802" width="1360" height="130" rx="18" fill="#ffffff" stroke="#ccd6e2" stroke-width="2"/>
+<text x="82" y="822" dominant-baseline="text-before-edge" font-size="28" font-weight="700" fill="#17263d">区分三个表示</text>
+<text x="82" y="864" dominant-baseline="text-before-edge" font-size="24" font-weight="400" fill="#536780">磁盘 token、header 文本、AVMP stored24 各有边界；长度相似不能直接互换。</text>
+<text x="60" y="960" dominant-baseline="text-before-edge" font-size="19" font-weight="400" fill="#536780">图中展示当前正常样本的表示关系；首次写入和完整刷新仍有未闭合环节。</text>
+</svg>

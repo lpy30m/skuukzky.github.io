@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1480" height="870" viewBox="0 0 1480 870" role="img" aria-labelledby="title-sgmain-overview">
+<title id="title-sgmain-overview">四个参数怎样共同参与签名</title>
+<style>text{font-family:"Microsoft YaHei","Noto Sans CJK SC","PingFang SC",sans-serif}</style>
+<rect width="100%" height="100%" fill="#f5f7fb"/>
+<text x="60" y="30" dominant-baseline="text-before-edge" font-size="18" font-weight="700" fill="#536780">ANDROID  /  SIGNATURE ANALYSIS</text>
+<text x="60" y="68" dominant-baseline="text-before-edge" font-size="38" font-weight="700" fill="#17263d">四个参数怎样共同参与签名</text>
+<text x="60" y="122" dominant-baseline="text-before-edge" font-size="22" font-weight="400" fill="#536780">箭头表示数据依赖；mini-WUA 与 sgext 的原始文本参与上游 MD5。</text>
+<rect x="60" y="180" width="440" height="150" rx="18" fill="#eaf2ff" stroke="#b6cdf0" stroke-width="2"/>
+<text x="82" y="200" dominant-baseline="text-before-edge" font-size="28" font-weight="700" fill="#17263d">请求字段</text>
+<text x="82" y="242" dominant-baseline="text-before-edge" font-size="24" font-weight="400" fill="#536780">api / v / data / t + 会话字段</text>
+<text x="82" y="278" dominant-baseline="text-before-edge" font-size="24" font-weight="400" fill="#536780">保留原始 data 字符串</text>
+<rect x="550" y="180" width="390" height="150" rx="18" fill="#e7f6f1" stroke="#a1d7c5" stroke-width="2"/>
+<text x="572" y="200" dominant-baseline="text-before-edge" font-size="28" font-weight="700" fill="#17263d">x-mini-wua</text>
+<text x="572" y="242" dominant-baseline="text-before-edge" font-size="24" font-weight="400" fill="#536780">缓存 + 检测结果</text>
+<text x="572" y="278" dominant-baseline="text-before-edge" font-size="24" font-weight="400" fill="#536780">+ 动态尾部与包装</text>
+<rect x="990" y="180" width="430" height="150" rx="18" fill="#fff3df" stroke="#ebca8f" stroke-width="2"/>
+<text x="1012" y="200" dominant-baseline="text-before-edge" font-size="28" font-weight="700" fill="#17263d">x-sgext</text>
+<text x="1012" y="242" dominant-baseline="text-before-edge" font-size="24" font-weight="400" fill="#536780">设备 / 配置 / 计数</text>
+<text x="1012" y="278" dominant-baseline="text-before-edge" font-size="24" font-weight="400" fill="#536780">+ 桥接结果与包装</text>
+<rect x="60" y="380" width="440" height="150" rx="18" fill="#eaf2ff" stroke="#b6cdf0" stroke-width="2"/>
+<text x="82" y="400" dominant-baseline="text-before-edge" font-size="28" font-weight="700" fill="#17263d">INPUT</text>
+<text x="82" y="442" dominant-baseline="text-before-edge" font-size="24" font-weight="400" fill="#536780">22 项按顺序连接</text>
+<text x="82" y="478" dominant-baseline="text-before-edge" font-size="24" font-weight="400" fill="#536780">其中包含 MD5(data)</text>
+<rect x="550" y="380" width="870" height="150" rx="18" fill="#eaf2ff" stroke="#b6cdf0" stroke-width="2"/>
+<text x="572" y="400" dominant-baseline="text-before-edge" font-size="28" font-weight="700" fill="#17263d">上游 MD5 → digest16</text>
+<text x="572" y="442" dominant-baseline="text-before-edge" font-size="24" font-weight="400" fill="#536780">INPUT &amp; mini-WUA &amp; WUA &amp; sgext</text>
+<text x="572" y="478" dominant-baseline="text-before-edge" font-size="24" font-weight="400" fill="#536780">使用原始因子文本；WUA 为空也保留分隔符</text>
+<polyline points="280,330 280,380" fill="none" stroke="#8193ab" stroke-width="3"/>
+<polygon points="280.00,380.00 274.25,369.47 285.75,369.47" fill="#8193ab"/>
+<polyline points="745,330 745,380" fill="none" stroke="#8193ab" stroke-width="3"/>
+<polygon points="745.00,380.00 739.25,369.47 750.75,369.47" fill="#8193ab"/>
+<polyline points="1205,330 1205,380" fill="none" stroke="#8193ab" stroke-width="3"/>
+<polygon points="1205.00,380.00 1199.25,369.47 1210.75,369.47" fill="#8193ab"/>
+<polyline points="500,455 550,455" fill="none" stroke="#8193ab" stroke-width="3"/>
+<polygon points="550.00,455.00 539.47,460.75 539.47,449.25" fill="#8193ab"/>
+<rect x="60" y="580" width="440" height="170" rx="18" fill="#e7f6f1" stroke="#a1d7c5" stroke-width="2"/>
+<text x="82" y="600" dominant-baseline="text-before-edge" font-size="28" font-weight="700" fill="#17263d">UMT 与签名上下文</text>
+<text x="82" y="642" dominant-baseline="text-before-edge" font-size="24" font-weight="400" fill="#536780">stored UMT → raw24 / x-umt</text>
+<text x="82" y="678" dominant-baseline="text-before-edge" font-size="24" font-weight="400" fill="#536780">raw24 + 其他状态 → context56</text>
+<rect x="550" y="580" width="870" height="170" rx="18" fill="#eaf2ff" stroke="#b6cdf0" stroke-width="2"/>
+<text x="572" y="600" dominant-baseline="text-before-edge" font-size="28" font-weight="700" fill="#17263d">x-sign：sign_v2_ext2</text>
+<text x="572" y="642" dominant-baseline="text-before-edge" font-size="24" font-weight="400" fill="#536780">SHA-1(digest16 || material41 || context56)</text>
+<text x="572" y="678" dominant-baseline="text-before-edge" font-size="24" font-weight="400" fill="#536780">截取 9 字节 → 拼 context → XOR / Base64</text>
+<polyline points="985,530 985,580" fill="none" stroke="#8193ab" stroke-width="3"/>
+<polygon points="985.00,580.00 979.25,569.47 990.75,569.47" fill="#8193ab"/>
+<polyline points="500,665 550,665" fill="none" stroke="#8193ab" stroke-width="3"/>
+<polygon points="550.00,665.00 539.47,670.75 539.47,659.25" fill="#8193ab"/>
+<text x="60" y="830" dominant-baseline="text-before-edge" font-size="19" font-weight="400" fill="#536780">适用样本：盒马 7.2.0 / SecurityGuard 6.6.230703 的正常签名路径。</text>
+</svg>

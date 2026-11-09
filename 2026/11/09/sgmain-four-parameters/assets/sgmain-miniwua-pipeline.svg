@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1480" height="1270" viewBox="0 0 1480 1270" role="img" aria-labelledby="title-sgmain-miniwua-pipeline">
+<title id="title-sgmain-miniwua-pipeline">mini-WUA：明文、掩码、DES 与特殊块</title>
+<style>text{font-family:"Microsoft YaHei","Noto Sans CJK SC","PingFang SC",sans-serif}</style>
+<rect width="100%" height="100%" fill="#f5f7fb"/>
+<text x="60" y="30" dominant-baseline="text-before-edge" font-size="18" font-weight="700" fill="#536780">ANDROID  /  SIGNATURE ANALYSIS</text>
+<text x="60" y="68" dominant-baseline="text-before-edge" font-size="38" font-weight="700" fill="#17263d">mini-WUA：明文、掩码、DES 与特殊块</text>
+<text x="60" y="122" dominant-baseline="text-before-edge" font-size="22" font-weight="400" fill="#536780">当前 130 字节 payload 的正常路径；长度与块数来自本批样本。</text>
+<text x="60" y="184" dominant-baseline="text-before-edge" font-size="27" font-weight="700" fill="#17263d">01  明文 frame：139 字节</text>
+<rect x="60" y="234" width="180" height="104" rx="18" fill="#f0ecfb" stroke="#cbbbe9" stroke-width="2"/>
+<text x="82" y="254" dominant-baseline="text-before-edge" font-size="28" font-weight="700" fill="#17263d">头部</text>
+<text x="82" y="296" dominant-baseline="text-before-edge" font-size="24" font-weight="400" fill="#536780">2 字节</text>
+<rect x="240" y="234" width="170" height="104" rx="18" fill="#f0ecfb" stroke="#cbbbe9" stroke-width="2"/>
+<text x="262" y="254" dominant-baseline="text-before-edge" font-size="28" font-weight="700" fill="#17263d">marker</text>
+<text x="262" y="296" dominant-baseline="text-before-edge" font-size="24" font-weight="400" fill="#536780">0x21</text>
+<rect x="410" y="234" width="180" height="104" rx="18" fill="#fff3df" stroke="#ebca8f" stroke-width="2"/>
+<text x="432" y="254" dominant-baseline="text-before-edge" font-size="28" font-weight="700" fill="#17263d">mask2</text>
+<text x="432" y="296" dominant-baseline="text-before-edge" font-size="24" font-weight="400" fill="#536780">2 字节</text>
+<rect x="590" y="234" width="260" height="104" rx="18" fill="#fff3df" stroke="#ebca8f" stroke-width="2"/>
+<text x="612" y="254" dominant-baseline="text-before-edge" font-size="28" font-weight="700" fill="#17263d">CRC</text>
+<text x="612" y="296" dominant-baseline="text-before-edge" font-size="24" font-weight="400" fill="#536780">BE32 / 4 字节</text>
+<rect x="850" y="234" width="570" height="104" rx="18" fill="#e7f6f1" stroke="#a1d7c5" stroke-width="2"/>
+<text x="872" y="254" dominant-baseline="text-before-edge" font-size="28" font-weight="700" fill="#17263d">payload</text>
+<text x="872" y="296" dominant-baseline="text-before-edge" font-size="24" font-weight="400" fill="#536780">130 字节的设备与运行状态</text>
+<polyline points="740,338 740,382" fill="none" stroke="#8193ab" stroke-width="3"/>
+<polygon points="740.00,382.00 734.25,371.47 745.75,371.47" fill="#8193ab"/>
+<rect x="60" y="382" width="1360" height="150" rx="18" fill="#eaf2ff" stroke="#b6cdf0" stroke-width="2"/>
+<text x="82" y="402" dominant-baseline="text-before-edge" font-size="28" font-weight="700" fill="#17263d">02  CRC 与交替 XOR</text>
+<text x="82" y="444" dominant-baseline="text-before-edge" font-size="24" font-weight="400" fill="#536780">CRC32(payload) → 依次对 mask 两字节做 raw 更新 → BE32 写入 [5:9]。</text>
+<text x="82" y="480" dominant-baseline="text-before-edge" font-size="24" font-weight="400" fill="#536780">从 frame[5] 开始，逐字节 XOR mask[(绝对偏移 + 1) % 2]。</text>
+<polyline points="360,532 360,582" fill="none" stroke="#8193ab" stroke-width="3"/>
+<polygon points="360.00,582.00 354.25,571.47 365.75,571.47" fill="#8193ab"/>
+<rect x="60" y="582" width="610" height="156" rx="18" fill="#fff3df" stroke="#ebca8f" stroke-width="2"/>
+<text x="82" y="602" dominant-baseline="text-before-edge" font-size="28" font-weight="700" fill="#17263d">03  只补不完整的 8 字节块</text>
+<text x="82" y="644" dominant-baseline="text-before-edge" font-size="24" font-weight="400" fill="#536780">针对 frame[2:]：本样本补 7 字节</text>
+<text x="82" y="680" dominant-baseline="text-before-edge" font-size="24" font-weight="400" fill="#536780">已对齐时不追加整块 padding</text>
+<rect x="730" y="582" width="690" height="156" rx="18" fill="#e7f6f1" stroke="#a1d7c5" stroke-width="2"/>
+<text x="752" y="602" dominant-baseline="text-before-edge" font-size="28" font-weight="700" fill="#17263d">04  18 个外层块</text>
+<text x="752" y="644" dominant-baseline="text-before-edge" font-size="24" font-weight="400" fill="#536780">特殊块 = selector % 18：逐字节 XOR selector</text>
+<text x="752" y="680" dominant-baseline="text-before-edge" font-size="24" font-weight="400" fill="#536780">其余 17 块：DES-ECB，key = 639d7z1a</text>
+<polyline points="670,660 730,660" fill="none" stroke="#8193ab" stroke-width="3"/>
+<polygon points="730.00,660.00 719.47,665.75 719.47,654.25" fill="#8193ab"/>
+<polyline points="1075,738 1075,790" fill="none" stroke="#8193ab" stroke-width="3"/>
+<polygon points="1075.00,790.00 1069.25,779.47 1080.75,779.47" fill="#8193ab"/>
+<rect x="60" y="790" width="1360" height="112" rx="18" fill="#eaf2ff" stroke="#b6cdf0" stroke-width="2"/>
+<text x="82" y="810" dominant-baseline="text-before-edge" font-size="28" font-weight="700" fill="#17263d">05  输出 = a + Base64(wire146)</text>
+<text x="82" y="852" dominant-baseline="text-before-edge" font-size="24" font-weight="400" fill="#536780">146 字节 → 196 个 Base64 字符 + 1 字符前缀 = 197 个字符。</text>
+<text x="60" y="950" dominant-baseline="text-before-edge" font-size="27" font-weight="700" fill="#17263d">payload130 的组成（每个数据段带 1 字节长度）</text>
+<rect x="60" y="1000" width="260" height="104" rx="18" fill="#f0ecfb" stroke="#cbbbe9" stroke-width="2"/>
+<text x="82" y="1020" dominant-baseline="text-before-edge" font-size="28" font-weight="700" fill="#17263d">内部头</text>
+<text x="82" y="1062" dominant-baseline="text-before-edge" font-size="24" font-weight="400" fill="#536780">5 字节</text>
+<rect x="320" y="1000" width="320" height="104" rx="18" fill="#e7f6f1" stroke="#a1d7c5" stroke-width="2"/>
+<text x="342" y="1020" dominant-baseline="text-before-edge" font-size="28" font-weight="700" fill="#17263d">缓存段</text>
+<text x="342" y="1062" dominant-baseline="text-before-edge" font-size="24" font-weight="400" fill="#536780">1 + 82 = 83</text>
+<rect x="640" y="1000" width="240" height="104" rx="18" fill="#fff3df" stroke="#ebca8f" stroke-width="2"/>
+<text x="662" y="1020" dominant-baseline="text-before-edge" font-size="28" font-weight="700" fill="#17263d">状态段一</text>
+<text x="662" y="1062" dominant-baseline="text-before-edge" font-size="24" font-weight="400" fill="#536780">1 + 5 = 6</text>
+<rect x="880" y="1000" width="240" height="104" rx="18" fill="#fff3df" stroke="#ebca8f" stroke-width="2"/>
+<text x="902" y="1020" dominant-baseline="text-before-edge" font-size="28" font-weight="700" fill="#17263d">状态段二</text>
+<text x="902" y="1062" dominant-baseline="text-before-edge" font-size="24" font-weight="400" fill="#536780">1 + 10 = 11</text>
+<rect x="1120" y="1000" width="300" height="104" rx="18" fill="#e7f6f1" stroke="#a1d7c5" stroke-width="2"/>
+<text x="1142" y="1020" dominant-baseline="text-before-edge" font-size="28" font-weight="700" fill="#17263d">动态尾部</text>
+<text x="1142" y="1062" dominant-baseline="text-before-edge" font-size="24" font-weight="400" fill="#536780">1 + 24 = 25</text>
+<text x="60" y="1148" dominant-baseline="text-before-edge" font-size="26" font-weight="700" fill="#17263d">缓存、检测结果和动态尾部共同组成 payload。</text>
+<text x="60" y="1190" dominant-baseline="text-before-edge" font-size="23" font-weight="400" fill="#536780">selector 与 mask 依赖随机状态、mixer 和本次调用地址。</text>
+<text x="60" y="1230" dominant-baseline="text-before-edge" font-size="19" font-weight="400" fill="#536780">特殊块索引选择的是外层数据块，不是 DES 内部轮数；对齐时的行为也不同于标准 PKCS#7。</text>
+</svg>
