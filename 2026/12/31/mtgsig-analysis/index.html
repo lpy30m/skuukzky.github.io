@@ -1,0 +1,697 @@
+<!doctype html>
+<html lang="zh"><head>
+<title>mtgsig初分析 - skuukzky</title>
+<meta charset="UTF-8">
+<meta name="keywords" content="">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=5">
+
+<link rel="shortcut icon" href="/favicon.ico" type="image/x-icon" />
+<meta name="description" content="从签名计算到采集校验，梳理小象 mtgsig 的 a2、a5、a9，以及插件与宿主的 CRC32、采集计数和时间变换。">
+<meta property="og:type" content="article">
+<meta property="og:title" content="mtgsig初分析">
+<meta property="og:url" content="https://lpy30m.github.io/skuukzky.github.io/2026/12/31/mtgsig-analysis/index.html">
+<meta property="og:site_name" content="skuukzky">
+<meta property="og:description" content="从签名计算到采集校验，梳理小象 mtgsig 的 a2、a5、a9，以及插件与宿主的 CRC32、采集计数和时间变换。">
+<meta property="og:locale" content="zh_CN">
+<meta property="article:published_time" content="2026-12-31T03:26:25.000Z">
+<meta property="article:modified_time" content="2026-12-31T03:26:25.118Z">
+<meta property="article:author" content="skuukzky">
+<meta property="article:tag" content="Android">
+<meta property="article:tag" content="ARM32">
+<meta property="article:tag" content="mtgsig">
+<meta name="twitter:card" content="summary">
+
+<link rel="stylesheet" href="/skuukzky.github.io/lib/fancybox/fancybox.css">
+<link rel="stylesheet" href="/skuukzky.github.io/lib/mdui_043tiny/mdui.css">
+
+
+<link rel="stylesheet" href="/skuukzky.github.io/lib/iconfont/iconfont.css?v=1798687607626">
+
+<link rel="stylesheet" href="/skuukzky.github.io/css/style.css?v=1798687607626">
+
+
+
+
+    
+        <link rel="stylesheet" href="/skuukzky.github.io/custom.css?v=1798687607626">
+    
+
+
+
+<script src="/skuukzky.github.io/lib/mdui_043tiny/mdui.js" async></script>
+<script src="/skuukzky.github.io/lib/fancybox/fancybox.umd.js" async></script>
+<script src="/skuukzky.github.io/lib/lax.min.js" async></script>
+
+
+<script async src="/skuukzky.github.io/js/app.js?v=1798687607626"></script>
+
+ 
+
+<!-- Global site tag (gtag.js) - Google Analytics -->
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-4D4ZJ9G024"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag("js", new Date());
+
+  gtag("config", "G-4D4ZJ9G024");
+</script>
+
+
+<link rel="stylesheet"  href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.8.0/styles/atom-one-dark.min.css">
+<!-- hexo injector head_end start -->
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/hexo-shiki-plugin@latest/lib/codeblock.css">
+<style>:root{--hl-color:#abb2bf;--hl-bg:#282c34;--hltools-bg:#21252b;--hltools-color:#bbbbbc;--hlnumber-bg:#282c34;--hlnumber-color:#495162;--hlscrollbar-bg:#373c47;--hlexpand-bg:linear-gradient(180deg,rgba(40,44,52,0.1),rgba(40,44,52,0.9))}</style>
+    <style>
+    .code-expand-btn:not(.expand-done) ~ div.codeblock,
+    .code-expand-btn:not(.expand-done) ~ * div.codeblock {
+      overflow: hidden;
+      height: 360px;
+    }
+    </style>
+  <!-- hexo injector head_end end --><meta name="generator" content="Hexo 7.3.0"></head><body class="nexmoe mdui-drawer-body-left"><div id="nexmoe-background"><div class="nexmoe-bg" style="background-image: url(https://image.3001.net/images/20250307/1741314829_67ca5b0d4957ea5241ba3.png)"></div><div class="mdui-appbar mdui-shadow-0"><div class="mdui-toolbar"><a class="mdui-btn mdui-btn-icon mdui-ripple" mdui-drawer="{target: &#039;#drawer&#039;, swipe: true}" title="menu"><i class="mdui-icon nexmoefont icon-menu"></i></a><div class="mdui-toolbar-spacer"></div><a class="mdui-btn mdui-btn-icon" href="/skuukzky.github.io/" title="skuukzky"><img src="https://image.3001.net/images/20250307/1741314773_67ca5ad59320935fabc37.png" alt="skuukzky"></a></div></div></div><div id="nexmoe-header"><div class="nexmoe-drawer mdui-drawer" id="drawer">
+    <div class="nexmoe-avatar mdui-ripple">
+        <a href="/skuukzky.github.io/" title="skuukzky">
+            <img src="https://image.3001.net/images/20250307/1741314773_67ca5ad59320935fabc37.png" alt="skuukzky" alt="skuukzky">
+        </a>
+    </div>
+    <div class="nexmoe-count">
+        <div><span>文章</span>20</div>
+        <div><span>标签</span>12</div>
+        <div><span>分类</span>3</div>
+    </div>
+    <div class="nexmoe-list mdui-list" mdui-collapse="{accordion: true}">
+        
+        <a class="nexmoe-list-item mdui-list-item mdui-ripple false" href="/skuukzky.github.io/" title="回到首页">
+            <i class="mdui-list-item-icon nexmoefont icon-home"></i>
+            <div class="mdui-list-item-content">
+                回到首页
+            </div>
+        </a>
+        
+        <a class="nexmoe-list-item mdui-list-item mdui-ripple false" href="/skuukzky.github.io/archive.html" title="文章归档">
+            <i class="mdui-list-item-icon nexmoefont icon-container"></i>
+            <div class="mdui-list-item-content">
+                文章归档
+            </div>
+        </a>
+        
+        <a class="nexmoe-list-item mdui-list-item mdui-ripple false" href="/skuukzky.github.io/PY.html" title="我的朋友">
+            <i class="mdui-list-item-icon nexmoefont icon-unorderedlist"></i>
+            <div class="mdui-list-item-content">
+                我的朋友
+            </div>
+        </a>
+        
+        <a class="nexmoe-list-item mdui-list-item mdui-ripple false" href="/skuukzky.github.io/donate.html" title="给我赞助">
+            <i class="mdui-list-item-icon nexmoefont icon-coffee"></i>
+            <div class="mdui-list-item-content">
+                给我赞助
+            </div>
+        </a>
+        
+        <a class="nexmoe-list-item mdui-list-item mdui-ripple false" href="/skuukzky.github.io/about.html" title="关于博主">
+            <i class="mdui-list-item-icon nexmoefont icon-info-circle"></i>
+            <div class="mdui-list-item-content">
+                关于博主
+            </div>
+        </a>
+        
+    </div>
+    
+    
+        
+        <div class="nexmoe-widget-wrap">
+    <div class="nexmoe-widget nexmoe-search">
+         
+            <form id="search_form" action_e="https://cn.bing.com/search?q=site:nexmoe.com" onsubmit="return search();">
+                <label><input id="search_value" name="q" type="search" placeholder="搜索"></label>
+            </form>
+         
+    </div>
+</div>
+
+
+
+
+    
+        
+        <div class="nexmoe-widget-wrap">
+	<div class="nexmoe-widget nexmoe-social">
+		<a
+			class="mdui-ripple"
+			href="https://space.bilibili.com/603975910"
+			target="_blank"
+			mdui-tooltip="{content: '哔哩哔哩'}"
+			style="
+				color: rgb(231, 106, 141);
+				background-color: rgba(231, 106, 141, .1);
+			"
+		>
+			<i
+				class="nexmoefont icon-bilibili"
+			></i> </a
+		><a
+			class="mdui-ripple"
+			href="https://github.com/lpy30m/"
+			target="_blank"
+			mdui-tooltip="{content: 'GitHub'}"
+			style="
+				color: rgb(25, 23, 23);
+				background-color: rgba(25, 23, 23, .1);
+			"
+		>
+			<i
+				class="nexmoefont icon-github"
+			></i> </a
+		><a
+			class="mdui-ripple"
+			href="https://nexmoe.com/atom.xml"
+			target="_blank"
+			mdui-tooltip="{content: 'RSS'}"
+			style="
+				color: rgb(247, 132, 34);
+				background-color: rgba(247, 132, 34, .1);
+			"
+		>
+			<i
+				class="nexmoefont icon-rss"
+			></i> </a
+		>
+	</div>
+</div>
+
+    
+        
+        
+  <div class="nexmoe-widget-wrap">
+    <h3 class="nexmoe-widget-title">文章分类</h3>
+    <div class="nexmoe-widget">
+
+      <ul class="category-list">
+
+        
+
+
+        
+
+        
+
+        <li class="category-list-item">
+          <a class="category-list-link" href="/skuukzky.github.io/categories/生活/">生活</a>
+          <span class="category-list-count">1</span>
+        </li>
+
+        
+
+        <li class="category-list-item">
+          <a class="category-list-link" href="/skuukzky.github.io/categories/逆向/">逆向</a>
+          <span class="category-list-count">12</span>
+        </li>
+
+        
+
+        <li class="category-list-item">
+          <a class="category-list-link" href="/skuukzky.github.io/categories/验证码识别/">验证码识别</a>
+          <span class="category-list-count">5</span>
+        </li>
+
+        
+      </ul>
+
+    </div>
+  </div>
+
+
+    
+        
+        
+  <div class="nexmoe-widget-wrap">
+    <div id="randomtagcloud" class="nexmoe-widget tagcloud nexmoe-rainbow">
+      <a href="/skuukzky.github.io/tags/AES/" style="font-size: 10px;">AES</a> <a href="/skuukzky.github.io/tags/AI/" style="font-size: 10px;">AI</a> <a href="/skuukzky.github.io/tags/ARM32/" style="font-size: 10px;">ARM32</a> <a href="/skuukzky.github.io/tags/ARM64/" style="font-size: 15px;">ARM64</a> <a href="/skuukzky.github.io/tags/Android/" style="font-size: 20px;">Android</a> <a href="/skuukzky.github.io/tags/Frida/" style="font-size: 10px;">Frida</a> <a href="/skuukzky.github.io/tags/Jev/" style="font-size: 10px;">Jev</a> <a href="/skuukzky.github.io/tags/SecurityGuard/" style="font-size: 10px;">SecurityGuard</a> <a href="/skuukzky.github.io/tags/mtgsig/" style="font-size: 10px;">mtgsig</a> <a href="/skuukzky.github.io/tags/%E5%B7%A5%E7%A8%8B%E8%AE%BE%E8%AE%A1/" style="font-size: 10px;">工程设计</a> <a href="/skuukzky.github.io/tags/%E6%A0%87%E6%B3%A8%E5%B7%A5%E5%85%B7/" style="font-size: 10px;">标注工具</a> <a href="/skuukzky.github.io/tags/%E7%94%9F%E6%B4%BB/" style="font-size: 10px;">生活</a>
+    </div>
+    
+      <script>
+        var maxTagcloud = parseInt(17);
+        var tags_length = parseInt(12);
+        var tags_arr = [];
+        for(var i = 0; i < tags_length; i++){
+          tags_arr.push(i);
+        }
+        tags_arr.sort(function (l, r) {
+          return Math.random() > 0.5 ? -1 : 1;
+        });
+        tags_arr = tags_arr.slice(0, maxTagcloud < tags_length ? tags_length - maxTagcloud : 0);
+        for(var tag_i = 0; tag_i < tags_arr.length; tag_i++){
+          document.getElementById("randomtagcloud").children[tags_arr[tag_i]].style.display = 'none';
+        }
+      </script>
+    
+  </div>
+
+    
+        
+        
+        
+        
+   
+    <div class="nexmoe-copyright">
+        &copy; 2026 skuukzky
+        Powered by <a href="http://hexo.io/" target="_blank">Hexo</a>
+        & <a href="https://github.com/theme-nexmoe/hexo-theme-nexmoe" target="_blank">Nexmoe</a>
+        <br><a target="_blank" href="https://beian.miit.gov.cn/"></a>
+
+    </div>
+</div><!-- .nexmoe-drawer --></div><div id="nexmoe-content"><div class="nexmoe-primary"><div class="nexmoe-post">
+  <article>
+    
+        <div class="nexmoe-post-cover absolute" style="padding-top: 37.5%;"> 
+            <img src="https://image.3001.net/images/20261231/1798687445_6b35cad55dc8b35f9cd17.png" alt="mtgsig初分析" loading="lazy">
+            <h1>mtgsig初分析</h1>
+        </div>
+    
+    
+    <div class="nexmoe-post-meta">
+    <div class="nexmoe-rainbow">
+        <a class="nexmoefont icon-calendar-fill">2026年12月31日</a>
+        
+            <a class="nexmoefont icon-appstore-fill -link" href="/skuukzky.github.io/categories/%E9%80%86%E5%90%91/">逆向</a>
+        
+        
+    </div>
+    
+    
+    
+    
+    
+</div>
+
+    <h1 id="mtgsig初分析"><a href="#mtgsig初分析" class="headerlink" title="mtgsig初分析"></a>mtgsig初分析</h1><p>最近整理了一遍小象超市 <code>mtgsig</code> 的分析记录。前半段主要在看请求怎么拼、<code>a2</code> 怎么算、<code>a5</code> 和 <code>a9</code> 怎么解。继续往下跟，采集缓存、计数和更新时间占了越来越多的篇幅。</p>
+<p>其中有个地方值得单独记下来：<code>a5.b1[&quot;55&quot;]</code> 的确和 CRC32 有关，但插件先算一次，宿主还会拼出另一个字符串再算一次。如果只跟到插件返回，就会把中间结果当成最终字段。紧挨着它的 <code>&quot;58&quot;</code> 看起来像毫秒时间，实际也经过了数字变换。</p>
+<p>这篇从外层签名说起，再把这段采集链展开。静态部分对应小象的 <code>libmtguard.so</code>，样本是 <strong>ELF32 &#x2F; ARM32 &#x2F; little-endian</strong>。文中的原生地址都是镜像 VA，VM PC 则是解码后的代码字索引，两者不要混用。伪 C 代码是按已核实逻辑整理的表达，不是直接恢复出来的原始源码。</p>
+<p>AES 密钥、IV、派生材料、应用标识以及设备和会话数据均已省略，代码中只保留符号名。后面的短数字例子都是合成输入。</p>
+<p>拿到 <code>mtgsig</code> 后，先看它的外层结构。这里挑几个后面会用到的字段：</p>
+<table>
+<thead>
+<tr>
+<th>字段</th>
+<th>本文关注的内容</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>a0</code></td>
+<td>签名版本</td>
+</tr>
+<tr>
+<td><code>a1</code></td>
+<td>应用标识，正文不展示实际值</td>
+</tr>
+<tr>
+<td><code>a2</code></td>
+<td>最终的 32 个十六进制字符</td>
+</tr>
+<tr>
+<td><code>a3</code></td>
+<td>参与计算的配置值</td>
+</tr>
+<tr>
+<td><code>a4</code></td>
+<td>本次签名的秒级时间</td>
+</tr>
+<tr>
+<td><code>a5</code></td>
+<td>编码后的 <code>b*</code> 对象，里面包含 <code>b1</code> 采集结果</td>
+</tr>
+<tr>
+<td><code>a7 / a8</code></td>
+<td>XID、DFPID 等身份信息</td>
+</tr>
+<tr>
+<td><code>a9</code></td>
+<td>另一组采集数据的加密封装</td>
+</tr>
+<tr>
+<td><code>a10</code></td>
+<td>包含随机字节及插件版本等信息</td>
+</tr>
+</tbody></table>
+<p><code>a2</code> 的长度很容易让人先往 MD5 上想。顺着实现看下去，这个样本走的是 HMAC-SHA1、AES，以及最后一层字节混合。</p>
+<p>计算之前，先构造参与签名的请求字节。方法名转成大写；空路径补成 <code>/</code>；query 经过解码、重新编码和排序，再拼回去。排序可以理解为先按 key、同 key 再按 value。正文则按已有实现取前 <code>16200</code> 字节拼接。</p>
+<p>大致形式如下，空格也是输入的一部分：</p>
+<figure class="shiki text"><div class='codeblock'><div class="gutter"><pre><span class="line">1</span><br></pre></div><div class="code"><pre class="shiki one-dark-pro"><code><span class="line"><span style="color: #abb2bf">METHOD + &quot; &quot; + path + &quot; &quot; + sorted_query + body_prefix</span></span></code></pre></div></div></figure>
+
+<p>接着追加不含 <code>a2</code> 的外层 JSON 字节。这里要留意，签名计算看到的是序列化结果。对象字段顺序、字符串与数字的区别、额外的空白，都会影响输入。比如 <code>&quot;2&quot;</code> 和 <code>2</code>，放到 JSON 字节里就是两个不同的值。</p>
+<p><code>a2</code> 的核心流程可以压缩成下面几行：</p>
+<figure class="shiki c"><div class='codeblock'><div class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br></pre></div><div class="code"><pre class="shiki one-dark-pro"><code><span class="line"></span>
+<span class="line"><span style="color: #ABB2BF">key36 </span><span style="color: #C678DD">=</span><span style="color: #ABB2BF"> </span><span style="color: #61AFEF">derive_hmac_key</span><span style="color: #ABB2BF">(</span><span style="color: #E06C75">APP_KEY_REDACTED</span><span style="color: #ABB2BF">,</span></span>
+<span class="line"><span style="color: #E06C75">                        SECRET_MATERIAL_REDACTED</span><span style="color: #ABB2BF">,</span></span>
+<span class="line"><span style="color: #E06C75">                        random_byte</span><span style="color: #ABB2BF">);</span></span>
+<span class="line"></span>
+<span class="line"><span style="color: #ABB2BF">message </span><span style="color: #C678DD">=</span><span style="color: #ABB2BF"> request_bytes </span><span style="color: #56B6C2">||</span><span style="color: #ABB2BF"> json_without_a2;</span></span>
+<span class="line"><span style="color: #ABB2BF">mac20 </span><span style="color: #C678DD">=</span><span style="color: #ABB2BF"> </span><span style="color: #61AFEF">HMAC_SHA1</span><span style="color: #ABB2BF">(</span><span style="color: #E06C75">key36</span><span style="color: #ABB2BF">,</span><span style="color: #E06C75"> message</span><span style="color: #ABB2BF">);</span></span>
+<span class="line"></span>
+<span class="line"><span style="color: #7F848E; font-style: italic">// 输入恰好一个 AES block，这一步没有额外 padding。</span></span>
+<span class="line"><span style="color: #ABB2BF">block16 </span><span style="color: #C678DD">=</span><span style="color: #ABB2BF"> </span><span style="color: #61AFEF">AES128_ECB</span><span style="color: #ABB2BF">(</span><span style="color: #E06C75">A2_KEY_REDACTED</span><span style="color: #ABB2BF">,</span><span style="color: #E06C75"> mac20[</span><span style="color: #D19A66">0</span><span style="color: #E06C75">:</span><span style="color: #D19A66">16</span><span style="color: #E06C75">]</span><span style="color: #ABB2BF">);</span></span>
+<span class="line"></span>
+<span class="line"><span style="color: #ABB2BF">result16 </span><span style="color: #C678DD">=</span><span style="color: #ABB2BF"> </span><span style="color: #61AFEF">mix_a2_bytes</span><span style="color: #ABB2BF">(</span><span style="color: #E06C75">block16</span><span style="color: #ABB2BF">,</span><span style="color: #E06C75"> mac20</span><span style="color: #ABB2BF">,</span></span>
+<span class="line"><span style="color: #E06C75">                        MASK_REDACTED</span><span style="color: #ABB2BF">,</span><span style="color: #E06C75"> sequence</span><span style="color: #ABB2BF">,</span><span style="color: #E06C75"> risk_bits</span><span style="color: #ABB2BF">);</span></span>
+<span class="line"><span style="color: #ABB2BF">a2 </span><span style="color: #C678DD">=</span><span style="color: #ABB2BF"> </span><span style="color: #61AFEF">hex</span><span style="color: #ABB2BF">(</span><span style="color: #E06C75">result16</span><span style="color: #ABB2BF">);</span></span></code></pre></div></div></figure>
+
+<p>最后的 <code>mix_a2_bytes</code> 不能省掉。它会把 AES 输出、HMAC 的部分字节和派生材料混合，再装入序号、若干状态位和一个校验字节。直接把 AES 密文转成 hex，并不会得到原生的 <code>a2</code>。</p>
+<p><code>a5</code> 的结构相对直白：先把 <code>b*</code> 对象做紧凑 JSON 序列化，再 zlib 压缩，经过修改过的 RC4，最后 Base64 编码。密钥派生会用到应用标识、<code>a3</code>、<code>a4</code> 和相应的掩码材料。</p>
+<p>这里的 RC4 有一处很小、但不能忽略的变化。KSA 更新 <code>j</code> 时多加了一项 <code>i</code>：</p>
+<figure class="shiki c"><div class='codeblock'><div class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br></pre></div><div class="code"><pre class="shiki one-dark-pro"><code><span class="line"><span style="color: #C678DD">for</span><span style="color: #ABB2BF"> (i </span><span style="color: #C678DD">=</span><span style="color: #ABB2BF"> </span><span style="color: #D19A66">0</span><span style="color: #ABB2BF">; i </span><span style="color: #C678DD">&lt;</span><span style="color: #ABB2BF"> </span><span style="color: #D19A66">256</span><span style="color: #ABB2BF">; </span><span style="color: #C678DD">++</span><span style="color: #ABB2BF">i) {</span></span>
+<span class="line"><span style="color: #ABB2BF">    j </span><span style="color: #C678DD">=</span><span style="color: #ABB2BF"> (j </span><span style="color: #C678DD">+</span><span style="color: #ABB2BF"> </span><span style="color: #E06C75">S</span><span style="color: #ABB2BF">[i] </span><span style="color: #C678DD">+</span><span style="color: #ABB2BF"> </span><span style="color: #E06C75">key</span><span style="color: #ABB2BF">[i </span><span style="color: #C678DD">%</span><span style="color: #ABB2BF"> key_len] </span><span style="color: #C678DD">+</span><span style="color: #ABB2BF"> i) </span><span style="color: #C678DD">&amp;</span><span style="color: #ABB2BF"> </span><span style="color: #E06C75">0x</span><span style="color: #D19A66">ff</span><span style="color: #ABB2BF">;</span></span>
+<span class="line"><span style="color: #ABB2BF">    </span><span style="color: #61AFEF">swap</span><span style="color: #ABB2BF">(</span><span style="color: #E06C75">S</span><span style="color: #ABB2BF">[i], </span><span style="color: #E06C75">S</span><span style="color: #ABB2BF">[j]);</span></span>
+<span class="line"><span style="color: #ABB2BF">}</span></span></code></pre></div></div></figure>
+
+<p>如果直接调用标准 RC4 库，就算前面的 JSON 和压缩结果完全一致，后面也对不上。碰到这种算法，先把 KSA 和 PRGA 分别对照，通常比反复怀疑密钥更快。</p>
+<p><code>a9</code> 则需要保留实际使用的分支。当前样本有三种：</p>
+<table>
+<thead>
+<tr>
+<th>分支</th>
+<th>加密算法</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>0</code></td>
+<td>AES-128-CBC</td>
+</tr>
+<tr>
+<td><code>1</code></td>
+<td>标准 Twofish-128-CBC</td>
+</tr>
+<tr>
+<td><code>2</code></td>
+<td>修改了 MDS 参数的 Twofish-128-CBC</td>
+</tr>
+</tbody></table>
+<p>它先压缩 JSON，再对压缩后的字节算 CRC32。这个 CRC 的 8 位十六进制文本既出现在最终字符串前面，也参与后续密钥派生。密钥材料和 IV 脱敏后，可以这样表示：</p>
+<figure class="shiki c"><div class='codeblock'><div class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br></pre></div><div class="code"><pre class="shiki one-dark-pro"><code><span class="line"><span style="color: #ABB2BF">compressed </span><span style="color: #C678DD">=</span><span style="color: #ABB2BF"> </span><span style="color: #61AFEF">zlib</span><span style="color: #ABB2BF">(</span><span style="color: #61AFEF">compact_json</span><span style="color: #ABB2BF">(</span><span style="color: #E06C75">a9_object</span><span style="color: #ABB2BF">));</span></span>
+<span class="line"><span style="color: #ABB2BF">crc_text </span><span style="color: #C678DD">=</span><span style="color: #ABB2BF"> </span><span style="color: #61AFEF">hex8</span><span style="color: #ABB2BF">(</span><span style="color: #61AFEF">CRC32</span><span style="color: #ABB2BF">(</span><span style="color: #E06C75">compressed</span><span style="color: #ABB2BF">));</span></span>
+<span class="line"></span>
+<span class="line"><span style="color: #ABB2BF">key16 </span><span style="color: #C678DD">=</span><span style="color: #ABB2BF"> </span><span style="color: #61AFEF">derive_a9_key</span><span style="color: #ABB2BF">(</span><span style="color: #E06C75">crc_text</span><span style="color: #ABB2BF">,</span></span>
+<span class="line"><span style="color: #E06C75">                      SUFFIX_REDACTED</span><span style="color: #ABB2BF">,</span><span style="color: #E06C75"> MASK_REDACTED</span><span style="color: #ABB2BF">);</span></span>
+<span class="line"><span style="color: #ABB2BF">ciphertext </span><span style="color: #C678DD">=</span><span style="color: #ABB2BF"> </span><span style="color: #61AFEF">encrypt_cbc</span><span style="color: #ABB2BF">(</span><span style="color: #E06C75">branch</span><span style="color: #ABB2BF">,</span><span style="color: #E06C75"> key16</span><span style="color: #ABB2BF">,</span></span>
+<span class="line"><span style="color: #E06C75">                         IV_REDACTED</span><span style="color: #ABB2BF">,</span><span style="color: #E06C75"> </span><span style="color: #61AFEF">pkcs7</span><span style="color: #ABB2BF">(</span><span style="color: #E06C75">compressed</span><span style="color: #ABB2BF">));</span></span>
+<span class="line"></span>
+<span class="line"><span style="color: #ABB2BF">a9 </span><span style="color: #C678DD">=</span><span style="color: #ABB2BF"> crc_text </span><span style="color: #56B6C2">||</span><span style="color: #ABB2BF"> </span><span style="color: #61AFEF">base64</span><span style="color: #ABB2BF">(</span><span style="color: #E06C75">ciphertext</span><span style="color: #ABB2BF">);</span></span></code></pre></div></div></figure>
+
+<p>因此，解开一个 <code>a9</code> 后还要记录它原来走的分支。只保存明文，恢复时一律用 AES，得到的字符串就可能和原来的样本不同。</p>
+<p>到这里，几层加解密都可以单独做对照：解码后按原分支重新编码，再与原始字节比较；最后拿实际请求字节重算 <code>a2</code>。此前保存的样本做过这类核对，<code>a2 / a5 / a9</code> 都能精确重算。</p>
+<p>但业务请求还有另一层问题。已有对照中，两条请求的 <code>a2</code> 都通过了本地校验，原状态模型得到 HTTP 403，采用实测采集状态的那组得到 HTTP 200。这个结果把排查范围缩到了状态构造，却没有隔离出某一个决定性字段。不能据此断言是一个类型、一个状态位或者某个校验值单独导致了拒绝。</p>
+<p>继续分析时，需要把外层签名用的序号、采集更新次数、采集时间分别跟下去。它们虽然都在变化，触发变化的地方并不相同。</p>
+<p>采集链里有不少自定义 VM 代码。主 SO 的内联 VM 入口在 <code>0xe1ef0</code>，插件还使用另一套容器和指令格式。早期解析器曾经把类型表后面的代码起点当作搜索问题来处理，漏读结构体名称，又少算了 CALL 的字段。输出看上去像一份能读的 IR，寄存器引用和分支其实已经错位了。</p>
+<p>这类错误很难从命令退出码里发现。后来改成顺序读取已经核实的记录格式，检查完整的类型表、常量表、代码和块表；遇到未知格式就停下来。分支目标必须落在指令边界上，每个块也要有正确的终结指令。</p>
+<p>当前严格解码的三个相关程序如下：</p>
+<table>
+<thead>
+<tr>
+<th>原生入口</th>
+<th align="right">指令数</th>
+<th align="right">代码字数</th>
+<th align="right">基本块数</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>0x4d4f0</code></td>
+<td align="right">208</td>
+<td align="right">1292</td>
+<td align="right">8</td>
+</tr>
+<tr>
+<td><code>0x4d624</code></td>
+<td align="right">704</td>
+<td align="right">3953</td>
+<td align="right">58</td>
+</tr>
+<tr>
+<td><code>0x658e4</code></td>
+<td align="right">178</td>
+<td align="right">1077</td>
+<td align="right">22</td>
+</tr>
+</tbody></table>
+<p>这里说的完整，是这三个程序的记录和块边界完整。被调函数里还有没有恢复的部分，不能把它扩展成整个 VM 或采集器已经完全还原。</p>
+<p>桥接程序 <code>0x658e4</code> 最后卡住的是 constant tag <code>22</code>。跟到原生处理器 <code>0xe343c</code> 后，确认它连续读取三个 VBR6 字：第一个 selector 在原生处理器里被忽略，第二个给出目标类型，第三个给出源寄存器，随后复制两个值字。</p>
+<p>读取器目前只接纳核证过的形式，把它记成 <code>register_copy</code>。补齐之后，桥接里的接口字符串、参数传递和返回分支才能继续对齐。</p>
+<p>它使用的接口描述是：</p>
+<figure class="shiki text"><div class='codeblock'><div class="gutter"><pre><span class="line">1</span><br></pre></div><div class="code"><pre class="shiki one-dark-pro"><code><span class="line"><span style="color: #abb2bf">interface1-&gt;pointer,pointer,int,int,pointer</span></span></code></pre></div></div></figure>
+
+<p>type 和 id 分别传进参数缓冲区的偏移 <code>8</code>、<code>12</code>。分发成功且结果指针非 NULL 时，桥接复制结果，再释放返回缓冲区；失败或 NULL 返回则走空字符串分支。这个空串也核对了来源：singleton 对应字段的构造使用了一个 NUL 起始的字面量。</p>
+<p>有了这层桥接，再看插件的累计结果就顺了。</p>
+<p>插件 2 有两组相关分发，分析记录里记为 <code>khTKM</code> 和 <code>Dffap</code>。检测结果会按调用顺序追加到累积字符串，没有分隔符。这里尤其要分清 NULL 和空字符串：</p>
+<table>
+<thead>
+<tr>
+<th>情况</th>
+<th>追加内容</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>type 1 返回 NULL</td>
+<td>当前 ID 的十进制文本</td>
+</tr>
+<tr>
+<td>type 2 返回 NULL</td>
+<td><code>ID + 33</code> 的十进制文本</td>
+</tr>
+<tr>
+<td>返回非 NULL 空串</td>
+<td>追加 0 字节</td>
+</tr>
+<tr>
+<td>type 2 &#x2F; ID 17 返回非 NULL</td>
+<td>同一个结果追加两次</td>
+</tr>
+</tbody></table>
+<p>最后一行比较容易漏。沿分支看，它确实会重复追加；但 NULL 路径只追加一次 <code>50</code>。不能根据函数引用次数，猜成三次无条件追加。</p>
+<p>累积器的创建也有条件：type 1 会懒创建，type 2 不会。也就是说，type 2 出现在 type 1 之前，和出现在一个已经初始化的累积器之后，效果不同。调度顺序必须来自调用链，不能把 ID 排个序就当成原生执行顺序。</p>
+<p>插件最后通过 <code>nJrkP</code> 消费这份累积结果。下面用伪 C 表示它的主要过程，字符串长度在 XOR 之前已经确定：</p>
+<figure class="shiki c"><div class='codeblock'><div class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br></pre></div><div class="code"><pre class="shiki one-dark-pro"><code><span class="line"><span style="color: #ABB2BF">optional</span><span style="color: #C678DD">&lt;</span><span style="color: #ABB2BF">string</span><span style="color: #C678DD">&gt;</span><span style="color: #ABB2BF"> </span><span style="color: #61AFEF">consume_plugin_checksum</span><span style="color: #ABB2BF">(</span><span style="color: #E06C75">State </span><span style="color: #C678DD">*</span><span style="color: #E06C75; font-style: italic">s</span><span style="color: #ABB2BF">,</span></span>
+<span class="line"><span style="color: #E06C75">                                         </span><span style="color: #C678DD">uint32_t</span><span style="color: #E06C75"> </span><span style="color: #E06C75; font-style: italic">observed_count</span><span style="color: #ABB2BF">) {</span></span>
+<span class="line"><span style="color: #ABB2BF">    Bytes collected </span><span style="color: #C678DD">=</span><span style="color: #ABB2BF"> </span><span style="color: #61AFEF">take_and_clear</span><span style="color: #ABB2BF">(</span><span style="color: #E5C07B">s</span><span style="color: #ABB2BF">-&gt;</span><span style="color: #E06C75">pending</span><span style="color: #ABB2BF">);</span></span>
+<span class="line"><span style="color: #ABB2BF">    </span><span style="color: #C678DD">if</span><span style="color: #ABB2BF"> (</span><span style="color: #E5C07B">collected</span><span style="color: #ABB2BF">.</span><span style="color: #61AFEF">empty</span><span style="color: #ABB2BF">())</span></span>
+<span class="line"><span style="color: #ABB2BF">        </span><span style="color: #C678DD">return</span><span style="color: #ABB2BF"> none;</span></span>
+<span class="line"></span>
+<span class="line"><span style="color: #ABB2BF">    </span><span style="color: #7F848E; font-style: italic">// collected 表示终止 NUL 之前的完整内容。</span></span>
+<span class="line"><span style="color: #ABB2BF">    </span><span style="color: #C678DD">size_t</span><span style="color: #ABB2BF"> n </span><span style="color: #C678DD">=</span><span style="color: #ABB2BF"> </span><span style="color: #E5C07B">collected</span><span style="color: #ABB2BF">.</span><span style="color: #61AFEF">size</span><span style="color: #ABB2BF">();</span></span>
+<span class="line"><span style="color: #ABB2BF">    </span><span style="color: #C678DD">uint8_t</span><span style="color: #ABB2BF"> x </span><span style="color: #C678DD">=</span><span style="color: #ABB2BF"> observed_count </span><span style="color: #C678DD">&amp;</span><span style="color: #ABB2BF"> </span><span style="color: #E06C75">0x</span><span style="color: #D19A66">ff</span><span style="color: #ABB2BF">;</span></span>
+<span class="line"></span>
+<span class="line"><span style="color: #ABB2BF">    </span><span style="color: #C678DD">for</span><span style="color: #ABB2BF"> (</span><span style="color: #C678DD">size_t</span><span style="color: #ABB2BF"> i </span><span style="color: #C678DD">=</span><span style="color: #ABB2BF"> </span><span style="color: #D19A66">0</span><span style="color: #ABB2BF">; i </span><span style="color: #C678DD">&lt;</span><span style="color: #ABB2BF"> n; </span><span style="color: #C678DD">++</span><span style="color: #ABB2BF">i)</span></span>
+<span class="line"><span style="color: #ABB2BF">        </span><span style="color: #E06C75">collected</span><span style="color: #ABB2BF">[i] </span><span style="color: #C678DD">^=</span><span style="color: #ABB2BF"> x;</span></span>
+<span class="line"></span>
+<span class="line"><span style="color: #ABB2BF">    </span><span style="color: #C678DD">uint32_t</span><span style="color: #ABB2BF"> h </span><span style="color: #C678DD">=</span><span style="color: #ABB2BF"> </span><span style="color: #61AFEF">CRC32</span><span style="color: #ABB2BF">(</span><span style="color: #E5C07B">collected</span><span style="color: #ABB2BF">.</span><span style="color: #61AFEF">data</span><span style="color: #ABB2BF">(), n);</span></span>
+<span class="line"><span style="color: #ABB2BF">    </span><span style="color: #C678DD">if</span><span style="color: #ABB2BF"> (h </span><span style="color: #C678DD">==</span><span style="color: #ABB2BF"> </span><span style="color: #D19A66">0</span><span style="color: #ABB2BF">)</span></span>
+<span class="line"><span style="color: #ABB2BF">        </span><span style="color: #C678DD">return</span><span style="color: #ABB2BF"> none;</span></span>
+<span class="line"></span>
+<span class="line"><span style="color: #ABB2BF">    </span><span style="color: #C678DD">uint32_t</span><span style="color: #ABB2BF"> q </span><span style="color: #C678DD">=</span><span style="color: #ABB2BF"> h </span><span style="color: #C678DD">&gt;</span><span style="color: #ABB2BF"> </span><span style="color: #D19A66">300</span><span style="color: #ABB2BF"> </span><span style="color: #C678DD">?</span><span style="color: #ABB2BF"> h </span><span style="color: #C678DD">/</span><span style="color: #ABB2BF"> </span><span style="color: #D19A66">300</span><span style="color: #ABB2BF"> </span><span style="color: #C678DD">:</span><span style="color: #ABB2BF"> h;</span></span>
+<span class="line"><span style="color: #ABB2BF">    </span><span style="color: #C678DD">return</span><span style="color: #ABB2BF"> </span><span style="color: #61AFEF">decimal</span><span style="color: #ABB2BF">(q </span><span style="color: #C678DD">+</span><span style="color: #ABB2BF"> h </span><span style="color: #C678DD">%</span><span style="color: #ABB2BF"> </span><span style="color: #D19A66">6</span><span style="color: #ABB2BF">);</span></span>
+<span class="line"><span style="color: #ABB2BF">}</span></span></code></pre></div></div></figure>
+
+<p>这里有两个边界要记住。首先，累积器在取出时就被清空了，空内容或者 CRC 为零也一样消耗。其次，XOR 后出现的 NUL 仍然在原来确定的长度里，不能再做一次 <code>strlen</code> 截断。</p>
+<p>折叠公式里的条件是严格的 <code>h &gt; 300</code>。拿几个合成 CRC 值看，会得到：</p>
+<table>
+<thead>
+<tr>
+<th align="right"><code>h</code></th>
+<th>返回的十进制文本</th>
+</tr>
+</thead>
+<tbody><tr>
+<td align="right">299</td>
+<td><code>&quot;304&quot;</code></td>
+</tr>
+<tr>
+<td align="right">300</td>
+<td><code>&quot;300&quot;</code></td>
+</tr>
+<tr>
+<td align="right">301</td>
+<td><code>&quot;2&quot;</code></td>
+</tr>
+</tbody></table>
+<p>如果把除以 300 写成无条件操作，边界就变了。</p>
+<p><strong>这一层返回值还没有成为 <code>b1[&quot;55&quot;]</code>。</strong></p>
+<p>宿主 <code>0x4d624</code> 会另外准备一份汇总字符串，把插件桥接返回的内容追加进去，再对整个字符串做一次 CRC32。格式恢复出来是这样：</p>
+<figure class="shiki text"><div class='codeblock'><div class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br></pre></div><div class="code"><pre class="shiki one-dark-pro"><code><span class="line"><span style="color: #abb2bf">concat(i + &quot;:&quot; + primary_cache[i] + &quot;}&quot;, i = 1..N)</span></span>
+<span class="line"><span style="color: #abb2bf">+ &quot;33:&quot; + signed32(rule_version) + &quot;}&quot;</span></span>
+<span class="line"><span style="color: #abb2bf">+ concat(i + &quot;:&quot; + secondary_cache[i] + &quot;}&quot;, i = 34..50)</span></span>
+<span class="line"><span style="color: #abb2bf">+ &quot;58:&quot; + signed64(field58_value) + &quot;}&quot;</span></span>
+<span class="line"><span style="color: #abb2bf">+ &quot;59:&quot; + normalized_plugin_result + &quot;}&quot;</span></span></code></pre></div></div></figure>
+
+<p><code>N</code> 的合法范围是 <code>16..32</code>，范围外的返回值会退回 <code>16</code>。缓存内容取自各次迭代实际读取的值。次循环写入 JSON 时使用 <code>i-33</code> 的子键，并且还有另一次读取；上面这份 CRC 输入使用的是 <code>34..50</code>。直接把最后的 JSON dump 一遍，不会得到同一串字节。</p>
+<p>缓存的字符串按长度参与拼接，所以嵌入的 NUL 也要保留。插件桥接返回的 C 字符串则不包括终止 NUL。处理这两种输入时，长度规则要分别保留。</p>
+<p>外层 CRC 的伪代码反而很短：</p>
+<figure class="shiki c"><div class='codeblock'><div class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br></pre></div><div class="code"><pre class="shiki one-dark-pro"><code><span class="line"><span style="color: #ABB2BF">Bytes summary </span><span style="color: #C678DD">=</span><span style="color: #ABB2BF"> </span><span style="color: #61AFEF">build_host_summary</span><span style="color: #ABB2BF">(</span><span style="color: #E06C75">cache_reads</span><span style="color: #ABB2BF">,</span></span>
+<span class="line"><span style="color: #E06C75">                                   rule_version</span><span style="color: #ABB2BF">,</span></span>
+<span class="line"><span style="color: #E06C75">                                   field58_value</span><span style="color: #ABB2BF">,</span></span>
+<span class="line"><span style="color: #E06C75">                                   normalized_plugin_result</span><span style="color: #ABB2BF">);</span></span>
+<span class="line"></span>
+<span class="line"><span style="color: #C678DD">uint32_t</span><span style="color: #ABB2BF"> outer_crc </span><span style="color: #C678DD">=</span><span style="color: #ABB2BF"> </span><span style="color: #61AFEF">CRC32</span><span style="color: #ABB2BF">(</span><span style="color: #E06C75">summary.</span><span style="color: #61AFEF">data</span><span style="color: #ABB2BF">(),</span><span style="color: #E06C75"> summary.</span><span style="color: #61AFEF">size</span><span style="color: #ABB2BF">());</span></span>
+<span class="line"><span style="color: #E06C75">b1</span><span style="color: #ABB2BF">[</span><span style="color: #98C379">&quot;55&quot;</span><span style="color: #ABB2BF">] </span><span style="color: #C678DD">=</span><span style="color: #ABB2BF"> </span><span style="color: #61AFEF">unsigned_decimal</span><span style="color: #ABB2BF">(</span><span style="color: #E06C75">outer_crc</span><span style="color: #ABB2BF">);</span></span></code></pre></div></div></figure>
+
+<p>这一遍没有计数 XOR，也没有插件里除以 300 的折叠。把两层变量都随手叫作 <code>checksum</code>，读代码时很容易接错。现在实现里分别保留插件中间值和宿主汇总值，接口名称也分开了。</p>
+<p>顺便说一句，汇总串里的 <code>59:</code> 后面放的是插件结果；JSON 的 <code>b1[&quot;59&quot;]</code> 放的是计数。相同的数字标签出现在不同结构里，不能因此认为两者内容相同。</p>
+<p>接下来是 <code>58</code>。它首先读取环境计数，相关 getter 只有两条 Thumb 指令：</p>
+<figure class="shiki asm"><div class='codeblock'><div class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br></pre></div><div class="code"><pre class="shiki one-dark-pro"><code><span class="line"><span style="color: #7F848E; font-style: italic">; image VA</span></span>
+<span class="line"><span style="color: #ABB2BF">0004d67e  ldr  r0, [r0, #</span><span style="color: #D19A66">0x6c</span><span style="color: #ABB2BF">]</span></span>
+<span class="line"><span style="color: #ABB2BF">0004d680  </span><span style="color: #D19A66">bx</span><span style="color: #ABB2BF">   lr</span></span></code></pre></div></div></figure>
+
+<p>这里没有加锁。宿主取到这个值后，在 32 位整数里加一，再按奇偶分支处理时间。</p>
+<p>时间来自 <code>0x20d54</code>。其中一段如下，省去了栈保护和函数收尾：</p>
+<figure class="shiki asm"><div class='codeblock'><div class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br></pre></div><div class="code"><pre class="shiki one-dark-pro"><code><span class="line"><span style="color: #ABB2BF">00020d6a  </span><span style="color: #C678DD">add</span><span style="color: #ABB2BF">    r0, </span><span style="color: #D19A66">sp</span><span style="color: #ABB2BF">, #</span><span style="color: #C678DD">4</span></span>
+<span class="line"><span style="color: #ABB2BF">00020d6c  blx    #</span><span style="color: #D19A66">0x151e8</span><span style="color: #ABB2BF">       </span><span style="color: #7F848E; font-style: italic">; gettimeofday@PLT</span></span>
+<span class="line"><span style="color: #ABB2BF">00020d70  ldrd   r4, r0, [</span><span style="color: #D19A66">sp</span><span style="color: #ABB2BF">, #</span><span style="color: #C678DD">4</span><span style="color: #ABB2BF">]</span></span>
+<span class="line"><span style="color: #ABB2BF">00020d74  </span><span style="color: #C678DD">mov</span><span style="color: #ABB2BF">.w  r1, #</span><span style="color: #D19A66">0x3e8</span><span style="color: #ABB2BF">     </span><span style="color: #7F848E; font-style: italic">; 1000</span></span>
+<span class="line"><span style="color: #ABB2BF">00020d78  </span><span style="color: #C678DD">mov</span><span style="color: #ABB2BF">.w  r5, #</span><span style="color: #D19A66">0x3e8</span></span>
+<span class="line"><span style="color: #ABB2BF">00020d7c  </span><span style="color: #D19A66">bl</span><span style="color: #ABB2BF">     #</span><span style="color: #D19A66">0xfd39c</span><span style="color: #ABB2BF">       </span><span style="color: #7F848E; font-style: italic">; 有符号整数除法</span></span></code></pre></div></div></figure>
+
+<p>后续把秒乘以 1000，再加上微秒除以 1000 的整数结果，得到毫秒值 <code>T</code>。但写入 <code>58</code> 之前，还有下面这段数字变换：</p>
+<figure class="shiki c"><div class='codeblock'><div class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br><span class="line">27</span><br><span class="line">28</span><br><span class="line">29</span><br><span class="line">30</span><br><span class="line">31</span><br></pre></div><div class="code"><pre class="shiki one-dark-pro"><code><span class="line"><span style="color: #7F848E; font-style: italic">// 仅描述有效非负 ARM32 时间输入；计数按 uint32_t 回绕。</span></span>
+<span class="line"><span style="color: #C678DD">int64_t</span><span style="color: #ABB2BF"> </span><span style="color: #61AFEF">encode_field58</span><span style="color: #ABB2BF">(</span><span style="color: #C678DD">int64_t</span><span style="color: #E06C75"> </span><span style="color: #E06C75; font-style: italic">T</span><span style="color: #ABB2BF">,</span><span style="color: #E06C75"> </span><span style="color: #C678DD">uint32_t</span><span style="color: #E06C75"> </span><span style="color: #E06C75; font-style: italic">observed_count</span><span style="color: #ABB2BF">) {</span></span>
+<span class="line"><span style="color: #ABB2BF">    </span><span style="color: #C678DD">uint32_t</span><span style="color: #ABB2BF"> next_count </span><span style="color: #C678DD">=</span><span style="color: #ABB2BF"> observed_count </span><span style="color: #C678DD">+</span><span style="color: #ABB2BF"> </span><span style="color: #D19A66">1</span><span style="color: #E06C75">u</span><span style="color: #ABB2BF">;</span></span>
+<span class="line"></span>
+<span class="line"><span style="color: #ABB2BF">    </span><span style="color: #C678DD">if</span><span style="color: #ABB2BF"> (next_count </span><span style="color: #C678DD">&amp;</span><span style="color: #ABB2BF"> </span><span style="color: #D19A66">1</span><span style="color: #E06C75">u</span><span style="color: #ABB2BF">)</span></span>
+<span class="line"><span style="color: #ABB2BF">        </span><span style="color: #C678DD">return</span><span style="color: #ABB2BF"> (T </span><span style="color: #C678DD">/</span><span style="color: #ABB2BF"> </span><span style="color: #D19A66">10</span><span style="color: #ABB2BF">) </span><span style="color: #C678DD">*</span><span style="color: #ABB2BF"> </span><span style="color: #D19A66">10</span><span style="color: #ABB2BF"> </span><span style="color: #C678DD">+</span><span style="color: #ABB2BF"> (T </span><span style="color: #C678DD">%</span><span style="color: #ABB2BF"> </span><span style="color: #D19A66">10</span><span style="color: #ABB2BF">) </span><span style="color: #C678DD">%</span><span style="color: #ABB2BF"> </span><span style="color: #D19A66">3</span><span style="color: #ABB2BF">;</span></span>
+<span class="line"></span>
+<span class="line"><span style="color: #ABB2BF">    </span><span style="color: #C678DD">int</span><span style="color: #ABB2BF"> u </span><span style="color: #C678DD">=</span><span style="color: #ABB2BF"> T </span><span style="color: #C678DD">%</span><span style="color: #ABB2BF"> </span><span style="color: #D19A66">10</span><span style="color: #ABB2BF">;</span></span>
+<span class="line"><span style="color: #ABB2BF">    </span><span style="color: #C678DD">int</span><span style="color: #ABB2BF"> t </span><span style="color: #C678DD">=</span><span style="color: #ABB2BF"> (T </span><span style="color: #C678DD">/</span><span style="color: #ABB2BF"> </span><span style="color: #D19A66">10</span><span style="color: #ABB2BF">) </span><span style="color: #C678DD">%</span><span style="color: #ABB2BF"> </span><span style="color: #D19A66">10</span><span style="color: #ABB2BF">;</span></span>
+<span class="line"></span>
+<span class="line"><span style="color: #ABB2BF">    </span><span style="color: #C678DD">if</span><span style="color: #ABB2BF"> (u </span><span style="color: #C678DD">+</span><span style="color: #ABB2BF"> t </span><span style="color: #C678DD">&lt;</span><span style="color: #ABB2BF"> </span><span style="color: #D19A66">12</span><span style="color: #ABB2BF">) {</span></span>
+<span class="line"><span style="color: #ABB2BF">        </span><span style="color: #C678DD">int</span><span style="color: #ABB2BF"> replacement </span><span style="color: #C678DD">=</span><span style="color: #ABB2BF"> </span><span style="color: #61AFEF">min</span><span style="color: #ABB2BF">(u, t) </span><span style="color: #C678DD">+</span><span style="color: #ABB2BF"> </span><span style="color: #D19A66">12</span><span style="color: #ABB2BF"> </span><span style="color: #C678DD">-</span><span style="color: #ABB2BF"> (u </span><span style="color: #C678DD">+</span><span style="color: #ABB2BF"> t);</span></span>
+<span class="line"></span>
+<span class="line"><span style="color: #ABB2BF">        </span><span style="color: #C678DD">if</span><span style="color: #ABB2BF"> (replacement </span><span style="color: #C678DD">&gt;</span><span style="color: #ABB2BF"> </span><span style="color: #D19A66">9</span><span style="color: #ABB2BF">) {</span></span>
+<span class="line"><span style="color: #ABB2BF">            </span><span style="color: #C678DD">if</span><span style="color: #ABB2BF"> (t </span><span style="color: #C678DD">&lt;</span><span style="color: #ABB2BF"> u)</span></span>
+<span class="line"><span style="color: #ABB2BF">                t </span><span style="color: #C678DD">=</span><span style="color: #ABB2BF"> </span><span style="color: #D19A66">9</span><span style="color: #ABB2BF">;</span></span>
+<span class="line"><span style="color: #ABB2BF">            </span><span style="color: #C678DD">else</span></span>
+<span class="line"><span style="color: #ABB2BF">                u </span><span style="color: #C678DD">=</span><span style="color: #ABB2BF"> </span><span style="color: #D19A66">9</span><span style="color: #ABB2BF">;</span></span>
+<span class="line"></span>
+<span class="line"><span style="color: #ABB2BF">            </span><span style="color: #C678DD">int</span><span style="color: #ABB2BF"> smaller </span><span style="color: #C678DD">=</span><span style="color: #ABB2BF"> </span><span style="color: #61AFEF">min</span><span style="color: #ABB2BF">(u, t);</span></span>
+<span class="line"><span style="color: #ABB2BF">            replacement </span><span style="color: #C678DD">=</span><span style="color: #ABB2BF"> smaller </span><span style="color: #C678DD">+</span><span style="color: #ABB2BF"> </span><span style="color: #D19A66">12</span><span style="color: #ABB2BF"> </span><span style="color: #C678DD">-</span><span style="color: #ABB2BF"> (u </span><span style="color: #C678DD">+</span><span style="color: #ABB2BF"> t) </span><span style="color: #C678DD">+</span><span style="color: #ABB2BF"> smaller;</span></span>
+<span class="line"><span style="color: #ABB2BF">        }</span></span>
+<span class="line"></span>
+<span class="line"><span style="color: #ABB2BF">        </span><span style="color: #C678DD">if</span><span style="color: #ABB2BF"> (t </span><span style="color: #C678DD">&gt;</span><span style="color: #ABB2BF"> u)</span></span>
+<span class="line"><span style="color: #ABB2BF">            u </span><span style="color: #C678DD">=</span><span style="color: #ABB2BF"> replacement;</span></span>
+<span class="line"><span style="color: #ABB2BF">        </span><span style="color: #C678DD">else</span></span>
+<span class="line"><span style="color: #ABB2BF">            t </span><span style="color: #C678DD">=</span><span style="color: #ABB2BF"> replacement;</span></span>
+<span class="line"><span style="color: #ABB2BF">    }</span></span>
+<span class="line"></span>
+<span class="line"><span style="color: #ABB2BF">    </span><span style="color: #C678DD">return</span><span style="color: #ABB2BF"> (T </span><span style="color: #C678DD">/</span><span style="color: #ABB2BF"> </span><span style="color: #D19A66">100</span><span style="color: #ABB2BF">) </span><span style="color: #C678DD">*</span><span style="color: #ABB2BF"> </span><span style="color: #D19A66">100</span><span style="color: #ABB2BF"> </span><span style="color: #C678DD">+</span><span style="color: #ABB2BF"> t </span><span style="color: #C678DD">*</span><span style="color: #ABB2BF"> </span><span style="color: #D19A66">10</span><span style="color: #ABB2BF"> </span><span style="color: #C678DD">+</span><span style="color: #ABB2BF"> u;</span></span>
+<span class="line"><span style="color: #ABB2BF">}</span></span></code></pre></div></div></figure>
+
+<p>奇数分支保留十位以上，把个位缩到 <code>0..2</code>；偶数分支处理最后两位，原来两位数字的和已经达到 <code>12</code> 时就不动。比较相等时走哪一边也要照原生保留。</p>
+<p>例如，偶数分支会把合成输入 <code>10030</code> 变成 <code>10039</code>，把 <code>10023</code> 变成 <code>10093</code>；<code>10039</code> 则保持原样。这几个例子足够说明，不能直接用当前毫秒时间覆盖这个字段。</p>
+<p>目前 helper 接收成功取得的、非负的 ARM32 时间观察值。<code>gettimeofday</code> 失败的路径不在这段实现的验证范围内，也没有让 helper 自行读取时钟或刷新采集状态。</p>
+<p>再看环境计数的发布顺序，<code>0x4d624</code> 里已经核实的路径是：</p>
+<figure class="shiki text"><div class='codeblock'><div class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br></pre></div><div class="code"><pre class="shiki one-dark-pro"><code><span class="line"><span style="color: #abb2bf">计算 field58</span></span>
+<span class="line"><span style="color: #abb2bf">    ↓</span></span>
+<span class="line"><span style="color: #abb2bf">请求插件 type 3，取得中间校验结果</span></span>
+<span class="line"><span style="color: #abb2bf">    ↓</span></span>
+<span class="line"><span style="color: #abb2bf">拼接宿主汇总串，计算 b1[&quot;55&quot;]</span></span>
+<span class="line"><span style="color: #abb2bf">    ↓</span></span>
+<span class="line"><span style="color: #abb2bf">另行读取计数，构造 JSON b1[&quot;59&quot;]</span></span>
+<span class="line"><span style="color: #abb2bf">    ↓</span></span>
+<span class="line"><span style="color: #abb2bf">检查结果，条件满足时发布，并在发布锁内递增实际计数</span></span></code></pre></div></div></figure>
+
+<p>这张顺序里有几个独立的读取点：<code>58</code> 使用无锁 getter；后面的 JSON <code>59</code> 使用另一个加锁 getter；插件中间校验还有它自己的读取。发布函数的锁没有覆盖前面的整轮采集。如果其他线程在中间发布过，几个读取值就可能不同。</p>
+<p>所以，拿到一份较晚的快照后，把计数减一再代回所有公式，并没有足够依据。失败分发、空累积器、序列化失败，以及另一个发布入口，都需要单独考虑。</p>
+<p>这也解释了为什么代码里保留了“显式输入”这个边界。检测结果、实际缓存字节、规则版本、时间观察和各读取点的计数，都由调用方提供。缺失的内容会报错，不会补成空串或自动选一组看起来正常的值。</p>
+<p>目前源码已经把插件结果累积、插件中间校验、宿主汇总串、外层 CRC 和 <code>58</code> 变换拆成了独立函数。静态证据里，桥接及汇总格式有 76 项断言，<code>58</code> 的数据流和来源有 174 项；当前全量回归为 239 项通过。</p>
+<p>这些结果覆盖的是已还原逻辑和输入契约。真实 detector 的环境来源、规则及缓存刷新、并发调度还需要继续跟。首次注册、完整登录、恢复和续期也还没有全部接起来。已有样本能精确重算，和一份全新的会话能够独立完成整个生命周期，是两个需要分别验证的进度。</p>
+<p>整理到这里，收获最大的还是把几个长得很像的东西拆开了：请求时间与采集时间，签名序号与环境计数，插件 CRC 与宿主 CRC。每个字段都能找到自己的来源之后，伪代码才有地方落，测试也才知道在验证什么。</p>
+<p>最后，祝大家元旦快乐。新的一年身体健康，工作顺利，也希望大家都能留些时间，继续折腾自己喜欢的东西。</p>
+
+    
+  </article>
+
+  
+      
+    <div class="nexmoe-post-copyright">
+        <strong>本文作者：</strong>skuukzky<br>
+        <strong>本文链接：</strong><a href="https://lpy30m.github.io/skuukzky.github.io/2026/12/31/mtgsig-analysis/" title="https:&#x2F;&#x2F;lpy30m.github.io&#x2F;skuukzky.github.io&#x2F;2026&#x2F;12&#x2F;31&#x2F;mtgsig-analysis&#x2F;" target="_blank" rel="noopener">https:&#x2F;&#x2F;lpy30m.github.io&#x2F;skuukzky.github.io&#x2F;2026&#x2F;12&#x2F;31&#x2F;mtgsig-analysis&#x2F;</a><br>
+        
+            <strong>版权声明：</strong>本文采用 <a href="https://creativecommons.org/licenses/by-nc-sa/3.0/cn/deed.zh" target="_blank">CC BY-NC-SA 3.0 CN</a> 协议进行许可
+
+        
+    </div>
+
+
+  
+  
+  <div class="nexmoe-post-meta nexmoe-rainbow">
+   
+    
+        <a class="nexmoefont icon-tag-fill -none-link" href="/skuukzky.github.io/tags/ARM32/" rel="tag">ARM32</a> <a class="nexmoefont icon-tag-fill -none-link" href="/skuukzky.github.io/tags/Android/" rel="tag">Android</a> <a class="nexmoefont icon-tag-fill -none-link" href="/skuukzky.github.io/tags/mtgsig/" rel="tag">mtgsig</a>
+    
+</div>
+  
+  
+    <script async src="/skuukzky.github.io/js/copy-codeblock.js?v=1798687607608"></script>
+  
+
+  
+      <div class="nexmoe-post-footer">
+          <script src="https://giscus.app/client.js"
+    data-repo="lpy30m/skuukzky.github.io"
+    data-repo-id="R_kgDOMnIPZw"
+    data-category="General"
+    data-category-id="DIC_kwDOMnIPZ84Ch3f5"
+    data-mapping="pathname"
+    data-strict="0"
+    data-reactions-enabled="1"
+    data-emit-metadata="0"
+    data-input-position="top"
+    data-theme="preferred_color_scheme"
+    data-lang="zh-CN"
+    data-loading="lazy"
+    crossorigin="anonymous"
+    async>
+</script>
+
+      </div>
+  
+</div></div><div class="nexmoe-post-right">    <div class="nexmoe-fixed">
+        <div class="nexmoe-tool">
+
+            
+
+            
+            
+            <button class="mdui-fab catalog" style="overflow:unset;">
+                <i class="nexmoefont icon-i-catalog"></i>
+                <div class="nexmoe-toc">
+                    <ol class="toc"><li class="toc-item toc-level-1"><a class="toc-link" href="#mtgsig%E5%88%9D%E5%88%86%E6%9E%90"><span class="toc-number">1.</span> <span class="toc-text">mtgsig初分析</span></a></li></ol>
+                </div>
+            </button>
+            
+
+            
+
+            <a href="#nexmoe-content" class="backtop toc-link" aria-label="Back To Top" title="top"><button class="mdui-fab mdui-ripple"><i class="nexmoefont icon-caret-top"></i></button></a>
+        </div>
+    </div>
+</div></div><div id="nexmoe-footer"><!--!--></div><div id="nexmoe-search-space"><div class="search-container"><div class="search-header"><div class="search-input-container"><input class="search-input" type="text" placeholder="搜索" onInput="sinput();"></div><a class="search-close" onclick="sclose();">×</a></div><div class="search-body"></div></div></div><div><script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-2058306854838448" crossorigin="anonymous"></script>
+</div><!-- hexo injector body_end start -->
+  <script>
+  const CODE_CONFIG = {
+    beautify: false,
+    highlightCopy: true,
+    highlightLang: false,
+    highlightHeightLimit: 360,
+    isHighlightShrink: false,
+    copy: {
+      success: 'Copy Success',
+      error: 'Copy Error',
+      noSupport: 'Browser Not Support',
+    }
+  };
+  console.log(
+    `%c hexo-shiki-plugin %c v1.0.27 %c https://github.com/nova1751/hexo-shiki-plugin`,
+    "color: #fff; background: #5f5f5f",
+    "color: #fff; background: #80c8f8",
+    ""
+  );
+  </script>
+  <!-- hexo injector body_end end --></body></html>
